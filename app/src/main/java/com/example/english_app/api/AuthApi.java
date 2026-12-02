@@ -58,10 +58,10 @@ public interface AuthApi {
 
     final class RecoveryStartRequest {
         public final String channel, login_identifier, contact;
-        public RecoveryStartRequest(String loginIdentifier, String email) {
-            this.channel = "gmail";
+        public RecoveryStartRequest(String loginIdentifier, String channel, String contact) {
+            this.channel = channel;
             this.login_identifier = loginIdentifier;
-            this.contact = email;
+            this.contact = contact;
         }
     }
 

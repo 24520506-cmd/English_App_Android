@@ -12,6 +12,7 @@ import java.io.File;
 
 public class LessonDetailActivity extends UserSessionActivity {
     public static final String EXTRA_CONTENT_ID = "lesson_content_id";
+    public static final String EXTRA_ATTEMPT_ID = "lesson_attempt_id";
     public static final String EXTRA_HAS_AUDIO = "lesson_has_audio";
     public static final String EXTRA_LESSON_JSON = "lesson_json";
     private String contentId;
@@ -31,7 +32,7 @@ public class LessonDetailActivity extends UserSessionActivity {
         findViewById(R.id.lessonBack).setOnClickListener(v -> finish());
         View start = findViewById(R.id.startLesson);
         start.setEnabled(false);
-        start.setOnClickListener(v -> openVocabulary());
+        start.setOnClickListener(v -> startAttempt());
         play.setOnClickListener(v -> loadAndPlayAudio());
         if (contentId == null || contentId.trim().isEmpty()) {
             ((TextView) findViewById(R.id.lessonContent)).setText("Không có mã bài học.");
@@ -122,12 +123,42 @@ public class LessonDetailActivity extends UserSessionActivity {
         });
     }
 
-    private void openVocabulary() {
-        if (lessonPayload == null) return;
-        android.content.Intent intent = new android.content.Intent(this, VocabularyActivity.class);
-        intent.putExtra(EXTRA_LESSON_JSON, lessonPayload.toString());
-        if (topicId != null) intent.putExtra(LearningProgress.EXTRA_TOPIC_ID, topicId);
-        startActivity(intent);
+    private void startAttempt() {
+        if (lessonPayload == null || contentId == null) return;
+        View start = findViewById(R.id.startLesson);
+        start.setEnabled(false);
+        audioStatus.setText("Đang mở lượt học…");
+        AuthRepository.get(this).startLearningAttempt(contentId,
+            new AuthRepository.Result<JsonObject>() {
+                @Override public void success(JsonObject attempt) {
+                    if (isFinishing()) return;
+                    String attemptId = text(attempt, "attempt_id");
+                    JsonObject snapshot = attempt.has("lesson") && attempt.get("lesson").isJsonObject()
+                        ? attempt.getAsJsonObject("lesson") : lessonPayload;
+                    if (attemptId == null) {
+                        audioStatus.setText("Máy chủ chưa trả mã lượt học. Vui lòng thử lại.");
+                        start.setEnabled(true);
+                        return;
+                    }
+                    new com.example.english_app.api.LearningAttemptStore(LessonDetailActivity.this)
+                        .saveAttempt(contentId, attemptId);
+                    String step = text(attempt, "current_step");
+                    Class<?> target = "listening".equals(step) ? ListeningActivity.class
+                        : "writing".equals(step) ? WritingActivity.class
+                        : "completed".equals(step) ? LessonCompleteActivity.class : VocabularyActivity.class;
+                    android.content.Intent intent = new android.content.Intent(LessonDetailActivity.this, target);
+                    intent.putExtra(EXTRA_CONTENT_ID, contentId);
+                    intent.putExtra(EXTRA_ATTEMPT_ID, attemptId);
+                    intent.putExtra(EXTRA_LESSON_JSON, snapshot.toString());
+                    if (topicId != null) intent.putExtra(LearningProgress.EXTRA_TOPIC_ID, topicId);
+                    startActivity(intent);
+                }
+                @Override public void failure(String code, String message) {
+                    if (isFinishing()) return;
+                    audioStatus.setText(message == null ? "Không mở được bài học." : message);
+                    start.setEnabled(true);
+                }
+            });
     }
 
     private String formatLesson(JsonObject lesson) {

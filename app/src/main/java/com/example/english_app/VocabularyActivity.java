@@ -1,6 +1,5 @@
 package com.example.english_app;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -10,7 +9,7 @@ import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
+import com.example.english_app.api.AuthRepository;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -20,34 +19,9 @@ import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.List;
 
-public class VocabularyActivity extends Activity {
-    private static final String[] FALLBACK_WORDS = {
-        "Discretionary spending", "Household budget", "Financial literacy",
-        "To tighten one's belt", "Emergency fund", "Expenditure",
-        "Living paycheck to paycheck"
-    };
-    private static final String[] FALLBACK_MEANINGS = {
-        "Chi tiêu tùy ý", "Ngân sách hộ gia đình", "Kiến thức tài chính",
-        "Thắt chặt chi tiêu", "Quỹ khẩn cấp", "Khoản chi tiêu",
-        "Sống phụ thuộc vào từng kỳ lương"
-    };
-    private static final String[] FALLBACK_IPAS = {
-        "/dɪˈskreʃəneri ˈspendɪŋ/", "/ˈhaʊshoʊld ˈbʌdʒɪt/",
-        "/faɪˈnænʃəl ˈlɪtərəsi/", "/tə ˈtaɪtən wʌnz belt/",
-        "/ɪˈmɜːrdʒənsi fʌnd/", "/ɪkˈspendɪtʃər/",
-        "/ˈlɪvɪŋ ˈpeɪtʃek tə ˈpeɪtʃek/"
-    };
-    private static final String[] FALLBACK_EXAMPLES = {
-        "I want to cut my discretionary spending this month.",
-        "We need to make a household budget.",
-        "Financial literacy helps people manage money.",
-        "We must tighten our belts this month.",
-        "She has an emergency fund.",
-        "They reduced their monthly expenditure.",
-        "He is living paycheck to paycheck."
-    };
-
+public class VocabularyActivity extends UserSessionActivity {
     private static final class WordCard {
+        String itemId;
         String headword;
         String meaning;
         String ipa;
@@ -59,6 +33,9 @@ public class VocabularyActivity extends Activity {
     private final List<WordCard> words = new ArrayList<>();
     private int index;
     private String topicId;
+    private String contentId;
+    private String attemptId;
+    private boolean saving;
     private TextView counter, title, meaning, ipa, example, dialogue, usage, next;
     private LinearLayout segments;
 
@@ -66,6 +43,8 @@ public class VocabularyActivity extends Activity {
         super.onCreate(state);
         setContentView(R.layout.activity_vocabulary);
         topicId = getIntent().getStringExtra(LearningProgress.EXTRA_TOPIC_ID);
+        contentId = getIntent().getStringExtra(LessonDetailActivity.EXTRA_CONTENT_ID);
+        attemptId = getIntent().getStringExtra(LessonDetailActivity.EXTRA_ATTEMPT_ID);
         counter = findViewById(R.id.vocabCounter);
         title = findViewById(R.id.wordTitle);
         meaning = findViewById(R.id.wordMeaning);
@@ -90,27 +69,66 @@ public class VocabularyActivity extends Activity {
                 empty.meaning = "Dữ liệu từ vựng chưa được cung cấp cho bài này.";
                 words.add(empty);
             }
-        } else {
-            loadFallbackVocabulary();
         }
 
         findViewById(R.id.vocabBack).setOnClickListener(v -> finish());
         next.setOnClickListener(v -> {
-            if (index < words.size() - 1) {
-                index++;
-                render(true);
-            } else {
-                if (topicId == null) LearningProgress.markFinanceVocabularyDone(this);
-                else LearningProgress.markVocabularyDone(this, topicId);
-                Intent home = new Intent(this, HomeActivity.class);
-                home.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                startActivity(home);
-                finish();
+            if (saving) return;
+            if (contentId == null || attemptId == null) return;
+            if (words.get(index).itemId == null) {
+                meaning.setText("Từ này thiếu mã dữ liệu. Hãy tải lại bài học từ danh mục.");
+                return;
             }
+            saving = true;
+            next.setEnabled(false);
+            AuthRepository.get(this).markVocabularySeen(contentId, attemptId, words.get(index).itemId,
+                new AuthRepository.Result<com.google.gson.JsonObject>() {
+                    @Override public void success(com.google.gson.JsonObject response) {
+                        saving = false;
+                        next.setEnabled(true);
+                        if (index == words.size() - 1 && (!response.has("vocabulary_completed")
+                                || !response.get("vocabulary_completed").getAsBoolean())) {
+                            meaning.setText("Máy chủ chưa xác nhận đã xem hết từ vựng. Hãy thử lại.");
+                            return;
+                        }
+                        advanceAfterSeen();
+                    }
+                    @Override public void failure(String code, String message) {
+                        saving = false;
+                        next.setEnabled(true);
+                        meaning.setText(message == null ? "Không lưu được tiến độ từ vựng." : message);
+                    }
+                });
         });
-        ipa.setOnClickListener(v -> Toast.makeText(this,
-            "Chưa có audio phát âm cho từ này.", Toast.LENGTH_SHORT).show());
-        render(false);
+        ipa.setOnClickListener(v -> { });
+        if (contentId != null && attemptId != null) loadSavedProgress();
+        else {
+            next.setEnabled(false);
+            render(false);
+            meaning.setText("Hãy mở bài học từ danh mục để bắt đầu lượt học được lưu trên máy chủ.");
+        }
+    }
+
+    private void loadSavedProgress() {
+        next.setEnabled(false);
+        AuthRepository.get(this).learningAttempt(contentId, attemptId,
+            new AuthRepository.Result<com.google.gson.JsonObject>() {
+                @Override public void success(com.google.gson.JsonObject response) {
+                    com.google.gson.JsonElement progressValue = response.get("progress");
+                    if (progressValue != null && progressValue.isJsonObject()) {
+                        com.google.gson.JsonObject progress = progressValue.getAsJsonObject();
+                        if (progress.has("vocabulary_seen")) {
+                            index = Math.min(words.size() - 1, Math.max(0, progress.get("vocabulary_seen").getAsInt()));
+                        }
+                    }
+                    next.setEnabled(true); render(false);
+                }
+                @Override public void failure(String code, String message) {
+                    next.setEnabled(true);
+                    meaning.setText(message == null ? "Không tải được tiến độ." : message);
+                    render(false);
+                }
+            });
     }
 
     private void loadApiVocabulary(String lessonJson) {
@@ -124,6 +142,7 @@ public class VocabularyActivity extends Activity {
                 if (!entry.isJsonObject()) continue;
                 JsonObject item = entry.getAsJsonObject();
                 WordCard card = new WordCard();
+                card.itemId = text(item, "item_id");
                 card.headword = text(item, "headword");
                 if (card.headword == null) continue;
                 card.meaning = text(item, "description_vi", "explanation_en");
@@ -138,25 +157,29 @@ public class VocabularyActivity extends Activity {
         }
     }
 
+    private void advanceAfterSeen() {
+        if (index < words.size() - 1) {
+            index++;
+            render(true);
+            return;
+        }
+        if (contentId == null || attemptId == null) return;
+        Intent listening = new Intent(this, ListeningActivity.class);
+        listening.putExtra(LessonDetailActivity.EXTRA_CONTENT_ID, contentId);
+        listening.putExtra(LessonDetailActivity.EXTRA_ATTEMPT_ID, attemptId);
+        listening.putExtra(LessonDetailActivity.EXTRA_LESSON_JSON,
+            getIntent().getStringExtra(LessonDetailActivity.EXTRA_LESSON_JSON));
+        if (topicId != null) listening.putExtra(LearningProgress.EXTRA_TOPIC_ID, topicId);
+        startActivity(listening);
+        finish();
+    }
+
     private JsonObject parseLesson(String lessonJson) {
         try {
             JsonElement parsed = JsonParser.parseString(lessonJson);
             return parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
         } catch (Exception ignored) {
             return null;
-        }
-    }
-
-    private void loadFallbackVocabulary() {
-        for (int i = 0; i < FALLBACK_WORDS.length; i++) {
-            WordCard card = new WordCard();
-            card.headword = FALLBACK_WORDS[i];
-            card.meaning = FALLBACK_MEANINGS[i];
-            card.ipa = FALLBACK_IPAS[i];
-            card.example = FALLBACK_EXAMPLES[i];
-            card.dialogue = "A: How can we save more?\nB: Let's review our monthly expenses.";
-            card.usage = "Diễn đạt một kế hoạch chi tiêu thực tế trong cuộc sống.";
-            words.add(card);
         }
     }
 

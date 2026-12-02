@@ -1,412 +1,593 @@
 package com.example.english_app;
 
-import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.ActivityNotFoundException;
-import android.content.Intent;
+import android.media.MediaPlayer;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.CalendarContract;
-import android.provider.Settings;
-import android.speech.tts.TextToSpeech;
-import android.speech.tts.UtteranceProgressListener;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
-import android.view.animation.DecelerateInterpolator;
-import android.widget.FrameLayout;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
-import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
-import java.util.Calendar;
-import java.util.Locale;
+import com.example.english_app.api.AuthRepository;
+import com.example.english_app.api.LearningAttemptStore;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 
+import java.io.File;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+
+/** Server-backed review milestones and review attempts. */
 public class ReviewFlowActivity extends UserSessionActivity {
     public static final String EXTRA_PAGE = "review_page";
-    private static final String STATE_PAGE = "current_page";
-    private static final String STATE_WORD = "current_word";
-    private static final String STATE_LISTENING_DRAFT = "listening_draft";
-    private static final String STATE_WRITING_DRAFT = "writing_draft";
-    private static final String REVIEW_SENTENCE = "They need an emergency fund.";
-    private static final String REVIEW_UTTERANCE_PREFIX = "review_sentence_";
-    private static final int[] LAYOUTS = {
-        R.layout.activity_review,
-        R.layout.activity_review_detail,
-        R.layout.activity_review_vocab,
-        R.layout.activity_review_listening,
-        R.layout.activity_review_writing,
-        R.layout.activity_review_result
-    };
-    private static final String[] WORDS = {
-        "Discretionary spending", "Household budget", "Financial literacy",
-        "To tighten one's belt", "Emergency fund", "Expenditure",
-        "Living paycheck to paycheck"
-    };
-    private static final String[] MEANINGS = {
-        "Chi tiêu tùy ý", "Ngân sách hộ gia đình", "Kiến thức tài chính",
-        "Thắt chặt chi tiêu", "Quỹ khẩn cấp", "Khoản chi tiêu",
-        "Sống phụ thuộc vào từng kỳ lương"
-    };
-    private static final String[] EXAMPLES = {
-        "I want to cut my discretionary spending this month.",
-        "We need to make a household budget.",
-        "Financial literacy helps people manage money.",
-        "We must tighten our belts this month.",
-        "She has an emergency fund.",
-        "They reduced their monthly expenditure.",
-        "He is living paycheck to paycheck."
-    };
-    private static final String[] CONTEXTS = {
-        "Bạn cân nhắc những khoản chi có thể giảm trong ngân sách cá nhân.",
-        "Bạn lập kế hoạch chi tiêu hằng tháng cho gia đình.",
-        "Bạn giải thích vì sao nên hiểu cách quản lý tiền.",
-        "Bạn cần giảm chi tiêu trong một tháng khó khăn.",
-        "Bạn chuẩn bị tiền để ứng phó với việc bất ngờ.",
-        "Bạn xem lại các khoản chi trong tháng.",
-        "Bạn nói về việc gần như dùng hết lương trước kỳ lương tiếp theo."
-    };
+    private static final String STATE_PAGE = "review_page_state";
+    private static final String STATE_SOURCE = "review_source_attempt";
+    private static final String STATE_ATTEMPT = "review_attempt_id";
 
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Set<String> seenVocabulary = new HashSet<>();
+    private String sourceAttemptId, reviewAttemptId, audioAssetId;
+    private JsonObject attempt = new JsonObject();
+    private JsonObject submissionResult;
+    private JsonArray vocabulary = new JsonArray();
+    private JsonArray questions = new JsonArray();
     private int page;
-    private int wordIndex;
-    private String listeningDraft = "";
-    private String writingDraft = "";
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private TextToSpeech speech;
-    private boolean speechReady;
-    private boolean speechUnavailable;
-    private boolean pendingSpeech;
-    private int audioRequestCount;
-    private String activeUtteranceId;
+    private long playedMs;
+    private MediaPlayer player;
+    private File audioFile;
+    private boolean audioReady, submitting;
+    private TextView status;
+    private LinearLayout column;
+    private EditText[] listeningInputs = new EditText[0];
+    private EditText writingInput;
+    private String[] submittedListening;
+    private String submittedWriting;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(0xff151932);
         getWindow().setNavigationBarColor(0xff151932);
-        page = state == null ? getIntent().getIntExtra(EXTRA_PAGE, 0) : state.getInt(STATE_PAGE, 0);
-        wordIndex = state == null ? 0 : Math.max(0,
-            Math.min(WORDS.length - 1, state.getInt(STATE_WORD, 0)));
-        if (state != null) {
-            listeningDraft = state.getString(STATE_LISTENING_DRAFT, "");
-            writingDraft = state.getString(STATE_WRITING_DRAFT, "");
-        }
-        showPage(Math.max(0, Math.min(LAYOUTS.length - 1, page)));
+        page = state == null ? 0 : state.getInt(STATE_PAGE, 0);
+        sourceAttemptId = state == null ? null : state.getString(STATE_SOURCE);
+        reviewAttemptId = state == null ? null : state.getString(STATE_ATTEMPT);
+        showPage(page);
+        if (reviewAttemptId != null && page > 0 && page < 6) loadAttempt(page);
     }
 
-    @Override protected void onSaveInstanceState(Bundle outState) {
-        captureDrafts();
-        outState.putInt(STATE_PAGE, page);
-        outState.putInt(STATE_WORD, wordIndex);
-        outState.putString(STATE_LISTENING_DRAFT, listeningDraft);
-        outState.putString(STATE_WRITING_DRAFT, writingDraft);
-        super.onSaveInstanceState(outState);
+    @Override protected void onSaveInstanceState(Bundle out) {
+        out.putInt(STATE_PAGE, page);
+        out.putString(STATE_SOURCE, sourceAttemptId);
+        out.putString(STATE_ATTEMPT, reviewAttemptId);
+        super.onSaveInstanceState(out);
     }
 
     private void showPage(int next) {
-        if (page == 3 && next != 3 && speech != null) {
-            pendingSpeech = false;
-            activeUtteranceId = null;
-            speech.stop();
-        }
-        captureDrafts();
+        stopPlayer();
         page = next;
-        setContentView(LAYOUTS[page]);
-        View back = findViewById(R.id.backLink);
-        if (back != null) back.setOnClickListener(v -> onBackPressed());
-        bind(R.id.openDetail, () -> showPage(1));
-        bind(R.id.freeReview, () -> showPage(1));
-        bind(R.id.startVocab, () -> { wordIndex = 0; showPage(2); });
-        bind(R.id.nextWord, () -> {
-            if (wordIndex < WORDS.length - 1) {
-                wordIndex++;
-                showWord(true);
-            } else {
-                showPage(3);
+        setContentView(R.layout.activity_review);
+        column = findViewById(R.id.contentColumn);
+        column.removeAllViews();
+        TextView back = text("‹  Quay lại", 14, 0xff77e5c2, true);
+        back.setPadding(0, dp(8), 0, dp(8));
+        back.setOnClickListener(v -> onBackPressed());
+        column.addView(back);
+        if (page == 0) renderMilestones();
+        else if (page == 1) renderDetail();
+        else if (page == 2) renderVocabulary();
+        else if (page == 3) renderListening();
+        else if (page == 4) renderWriting();
+        else if (page == 5) renderResult();
+        else renderReviewHistory();
+    }
+
+    private void renderMilestones() {
+        addTitle("Ôn tập theo lịch");
+        addBody("Các mốc D+1, D+3 và D+7 được tải từ tài khoản của bạn.");
+        status = addBody("Đang tải lịch ôn…");
+        AuthRepository.get(this).reviewMilestones(new AuthRepository.Result<JsonObject>() {
+            @Override public void success(JsonObject response) {
+                if (isFinishing() || page != 0) return;
+                column.removeView(status);
+                JsonArray items = array(response, "items");
+                if (items.size() == 0) {
+                    addBody("Chưa có mốc ôn. Hoàn thành một bài học để tạo lịch ôn.");
+                    return;
+                }
+                for (JsonElement value : items) {
+                    if (!value.isJsonObject()) continue;
+                    JsonObject item = value.getAsJsonObject();
+                    String source = string(item, "source_attempt_id");
+                    String state = string(item, "status");
+                    LinearLayout card = card();
+                    card.addView(text(string(item, "lesson_title"), 16, 0xfff7f8ff, true));
+                    card.addView(text("Mốc D+" + string(item, "milestone_day") + " · "
+                        + string(item, "due_local_date"), 13, 0xffc4cde8, false));
+                    card.addView(text(statusLabel(state), 13, statusColor(state), true));
+                    if (!"revoked".equals(state) && source != null) {
+                        TextView open = button("Ôn bài này  →");
+                        open.setOnClickListener(v -> startReview(source));
+                        card.addView(open);
+                    }
+                    column.addView(card);
+                }
+                TextView history = button("Xem lịch sử ôn");
+                history.setOnClickListener(v -> loadReviewHistory());
+                column.addView(history);
+                TextView reminders = button("Cài đặt nhắc ôn");
+                reminders.setOnClickListener(v -> loadReminderPreference());
+                column.addView(reminders);
+            }
+            @Override public void failure(String code, String message) {
+                if (isFinishing() || page != 0) return;
+                status.setText(message == null ? "Không tải được lịch ôn." : message);
+                status.setOnClickListener(v -> showPage(0));
             }
         });
-        bind(R.id.playAudio, this::playReviewSentence);
-        bind(R.id.notifyButton, this::showReminderChoices);
-        bind(R.id.goWriting, () -> {
-            EditText answer = findViewById(R.id.fillAnswer);
-            if (answer.getText().toString().trim().isEmpty()) {
-                answer.setError("Vui lòng nhập đáp án");
-                return;
-            }
-            showPage(4);
-        });
-        bind(R.id.submitReview, () -> {
-            EditText sentence = findViewById(R.id.reviewSentence);
-            String value = sentence.getText().toString().trim();
-            if (value.isEmpty() || value.split("\\s+").length < 3) {
-                sentence.setError("Nhập tối thiểu 3 từ tiếng Anh");
-                return;
-            }
-            showPage(5);
-        });
-        bind(R.id.backToReview, () -> showPage(0));
-        if (page == 2) showWord(false);
-        if (page == 3) ((EditText) findViewById(R.id.fillAnswer)).setText(listeningDraft);
-        if (page == 4) ((EditText) findViewById(R.id.reviewSentence)).setText(writingDraft);
-        if (page == 3) {
-            prepareSpeech();
-            if (speechUnavailable) setAudioStatus("Thiết bị chưa có giọng đọc tiếng Anh.");
-        }
-        constrainContentWidth();
-        animateChildren();
     }
 
-    private void prepareSpeech() {
-        if (speech != null) return;
-        speech = new TextToSpeech(getApplicationContext(), status ->
-            mainHandler.post(() -> onSpeechInitialized(status)));
-    }
-
-    private void onSpeechInitialized(int status) {
-        if (isFinishing() || isDestroyed()) return;
-        if (status != TextToSpeech.SUCCESS || speech == null
-            || speech.setLanguage(Locale.US) < 0) {
-            speechReady = false;
-            speechUnavailable = true;
-            pendingSpeech = false;
-            setAudioStatus("Thiết bị chưa có giọng đọc tiếng Anh.");
-            setAudioProgress(false, 0);
-            return;
-        }
-        speech.setSpeechRate(0.9f);
-        speech.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-            @Override public void onStart(String utteranceId) {
-                mainHandler.post(() -> {
-                    if (!utteranceId.equals(activeUtteranceId)) return;
-                    setAudioButton("Ⅱ Dừng nghe");
-                    setAudioStatus("Đang phát câu mẫu…");
-                    setAudioProgress(true, 0);
-                });
+    private void startReview(String sourceId) {
+        sourceAttemptId = sourceId;
+        status = addBody("Đang mở lượt ôn…");
+        AuthRepository.get(this).startReview(sourceId, new AuthRepository.Result<JsonObject>() {
+            @Override public void success(JsonObject response) {
+                if (isFinishing()) return;
+                reviewAttemptId = string(response, "review_attempt_id");
+                attempt = response;
+                if (reviewAttemptId == null) {
+                    status.setText("Máy chủ chưa trả mã lượt ôn. Chạm để thử lại.");
+                    status.setOnClickListener(v -> startReview(sourceId));
+                    return;
+                }
+                if (object(response, "submission") != null) {
+                    submissionResult = object(response, "submission");
+                    showPage(5);
+                } else showPage(1);
             }
-            @Override public void onRangeStart(String utteranceId,
-                int start, int end, int frame) {
-                mainHandler.post(() -> {
-                    if (!utteranceId.equals(activeUtteranceId)) return;
-                    int progress = Math.max(1, Math.min(95,
-                        end * 100 / REVIEW_SENTENCE.length()));
-                    setAudioProgress(false, progress);
-                });
-            }
-            @Override public void onDone(String utteranceId) {
-                mainHandler.post(() -> {
-                    if (!utteranceId.equals(activeUtteranceId)) return;
-                    activeUtteranceId = null;
-                    setAudioButton("▶ Nghe lại");
-                    setAudioStatus("Đã phát xong câu mẫu. Bạn có thể nghe lại.");
-                    setAudioProgress(false, 100);
-                });
-            }
-            @Override public void onError(String utteranceId) {
-                mainHandler.post(() -> {
-                    if (!utteranceId.equals(activeUtteranceId)) return;
-                    activeUtteranceId = null;
-                    setAudioStatus("Không phát được câu mẫu trên thiết bị này.");
-                    setAudioButton("▶ Nghe lại");
-                    setAudioProgress(false, 0);
-                });
+            @Override public void failure(String code, String message) {
+                status.setText(message == null ? "Không mở được lượt ôn." : message);
             }
         });
-        speechReady = true;
-        if (pendingSpeech) playReviewSentence();
     }
 
-    private void playReviewSentence() {
-        if (speechUnavailable) {
-            Toast.makeText(this, "Thiết bị chưa có giọng đọc tiếng Anh.",
-                Toast.LENGTH_LONG).show();
+    private void loadAttempt(int returnPage) {
+        AuthRepository.get(this).reviewAttempt(reviewAttemptId, new AuthRepository.Result<JsonObject>() {
+            @Override public void success(JsonObject response) {
+                if (isFinishing()) return;
+                attempt = response;
+                if (object(response, "submission") != null) {
+                    submissionResult = object(response, "submission");
+                    showPage(5);
+                } else showPage(Math.max(1, Math.min(4, returnPage)));
+            }
+            @Override public void failure(String code, String message) {
+                if (!isFinishing()) {
+                    showPage(0);
+                    addBody(message == null ? "Không khôi phục được lượt ôn." : message);
+                }
+            }
+        });
+    }
+
+    private void renderDetail() {
+        addTitle("Chi tiết ôn tập");
+        addBody("Bài học: " + value(attempt, "lesson_title", "Bài đã hoàn thành"));
+        addBody("Ôn đủ từ vựng, nghe hết audio và viết một câu theo tình huống.");
+        JsonObject writing = object(attempt, "writing");
+        JsonObject scenario = object(writing, "scenario");
+        String context = value(scenario, "context", "");
+        String instruction = value(scenario, "instruction", "");
+        if (!context.isEmpty()) addBody(context);
+        if (!instruction.isEmpty()) addBody(instruction);
+        TextView begin = button("Bắt đầu ôn  →");
+        begin.setOnClickListener(v -> showPage(2));
+        column.addView(begin);
+    }
+
+    private void renderVocabulary() {
+        addTitle("Ôn từ vựng");
+        vocabulary = array(attempt, "vocabulary");
+        restoreSeenDrafts();
+        addBody("Đánh dấu từng từ sau khi ôn lại.");
+        for (JsonElement value : vocabulary) {
+            if (!value.isJsonObject()) continue;
+            JsonObject item = value.getAsJsonObject();
+            String id = string(item, "item_id");
+            LinearLayout word = card();
+            word.addView(text(value(item, "headword", "Từ vựng"), 17, 0xfff7f8ff, true));
+            word.addView(text(value(item, "description_vi", value(item, "explanation_en", "")),
+                14, 0xffc4cde8, false));
+            word.addView(text(value(item, "example", ""), 13, 0xffb8c4e1, false));
+            TextView seen = button(seenVocabulary.contains(id) ? "Đã ôn ✓" : "Đánh dấu đã ôn");
+            seen.setEnabled(!seenVocabulary.contains(id));
+            seen.setOnClickListener(v -> markSeen(id, seen));
+            word.addView(seen);
+            column.addView(word);
+        }
+        TextView next = button("Tiếp tục nghe  →");
+        next.setEnabled(seenVocabulary.size() == vocabulary.size() && !vocabulary.isEmpty());
+        next.setOnClickListener(v -> showPage(3));
+        column.addView(next);
+        status = addBody("");
+    }
+
+    private void markSeen(String itemId, TextView control) {
+        control.setEnabled(false);
+        JsonObject answer = new JsonObject(); answer.addProperty("seen", true);
+        AuthRepository.get(this).saveReviewDraft(reviewAttemptId, "vocabulary", itemId, answer,
+            new AuthRepository.Result<JsonObject>() {
+                @Override public void success(JsonObject response) {
+                    seenVocabulary.add(itemId);
+                    control.setText("Đã ôn ✓");
+                    control.setEnabled(false);
+                    status.setText("Đã lưu tiến độ từ vựng.");
+                    if (seenVocabulary.size() == vocabulary.size()) {
+                        View next = column.getChildAt(column.getChildCount() - 2);
+                        if (next != null) next.setEnabled(true);
+                    }
+                }
+                @Override public void failure(String code, String message) {
+                    control.setEnabled(true);
+                    status.setText(message == null ? "Không lưu được tiến độ." : message);
+                }
+            });
+    }
+
+    private void renderListening() {
+        addTitle("Nghe ôn tập");
+        JsonObject listening = object(attempt, "listening");
+        audioAssetId = string(listening, "audio_asset_id");
+        long duration = number(listening, "duration_seconds") * 1000L;
+        TextView play = button(audioReady ? "▶ Phát audio" : "Tải audio ôn tập");
+        play.setOnClickListener(v -> playReviewAudio(play));
+        column.addView(play);
+        status = addBody(audioReady ? "Audio đã tải. Hãy nghe đến hết." : "Audio bài học được phát từ máy chủ.");
+        questions = array(listening, "questions");
+        listeningInputs = new EditText[questions.size()];
+        restoreDrafts("listening");
+        for (int i = 0; i < questions.size(); i++) {
+            JsonObject question = questions.get(i).getAsJsonObject();
+            addBody("Câu " + (i + 1) + " · " + value(question, "question", value(question, "sentence", "Nghe và trả lời")));
+            EditText answer = input("Nhập câu trả lời");
+            listeningInputs[i] = answer;
+            JsonObject draft = findDraft("listening", string(question, "question_id"));
+            if (draft != null) answer.setText(value(draft, "answer", ""));
+            attachDraftSave(answer, "listening", string(question, "question_id"), "answer");
+            column.addView(answer);
+        }
+        TextView next = button("Tiếp tục viết  →");
+        next.setOnClickListener(v -> saveListeningDrafts(0, next, duration));
+        column.addView(next);
+    }
+
+    private void playReviewAudio(TextView control) {
+        if (player != null && player.isPlaying()) {
+            player.pause(); control.setText("▶ Tiếp tục audio"); return;
+        }
+        if (player != null) {
+            player.start(); control.setText("Ⅱ Tạm dừng"); return;
+        }
+        control.setEnabled(false); status.setText("Đang tải audio…");
+        AuthRepository.get(this).reviewAudio(reviewAttemptId, new AuthRepository.Result<File>() {
+            @Override public void success(File file) {
+                if (isFinishing() || page != 3) return;
+                audioFile = file;
+                try {
+                    player = new MediaPlayer(); player.setDataSource(file.getAbsolutePath());
+                    player.setOnPreparedListener(mp -> {
+                        control.setEnabled(true); control.setText("Ⅱ Tạm dừng");
+                        status.setText("Đang phát audio ôn tập…"); mp.start();
+                    });
+                    player.setOnCompletionListener(mp -> {
+                        playedMs = Math.max(playedMs, mp.getDuration());
+                        control.setText("▶ Phát lại"); control.setEnabled(true);
+                        status.setText("Đã phát hết audio. Có thể tiếp tục.");
+                    });
+                    player.setOnErrorListener((mp, what, extra) -> {
+                        control.setEnabled(true); status.setText("Không phát được audio ôn tập."); stopPlayer(); return true;
+                    });
+                    player.prepareAsync();
+                } catch (Exception error) {
+                    control.setEnabled(true); status.setText("Không phát được audio ôn tập."); stopPlayer();
+                }
+            }
+            @Override public void failure(String code, String message) {
+                control.setEnabled(true); status.setText(message == null ? "Không tải được audio." : message);
+            }
+        });
+    }
+
+    private void saveListeningDrafts(int index, TextView next, long requiredMs) {
+        if (index == listeningInputs.length) {
+            if (playedMs < requiredMs) {
+                status.setText("Hãy phát hết audio trước khi tiếp tục."); return;
+            }
+            showPage(4); return;
+        }
+        JsonObject q = questions.get(index).getAsJsonObject();
+        String answer = listeningInputs[index].getText().toString().trim();
+        if (answer.isEmpty()) { listeningInputs[index].setError("Vui lòng nhập câu trả lời"); return; }
+        JsonObject draft = new JsonObject(); draft.addProperty("answer", answer);
+        AuthRepository.get(this).saveReviewDraft(reviewAttemptId, "listening",
+            string(q, "question_id"), draft, new AuthRepository.Result<JsonObject>() {
+                @Override public void success(JsonObject response) { saveListeningDrafts(index + 1, next, requiredMs); }
+                @Override public void failure(String code, String message) { status.setText(message); }
+            });
+    }
+
+    private void renderWriting() {
+        addTitle("Viết một câu");
+        JsonObject writing = object(attempt, "writing");
+        JsonObject scenario = object(writing, "scenario");
+        addBody(value(scenario, "context", "Tình huống ôn tập"));
+        addBody(value(scenario, "instruction", "Viết một câu theo tình huống."));
+        addBody("Từ mục tiêu: " + value(writing, "target_headword", "từ vựng đã học"));
+        writingInput = input("Viết một câu tiếng Anh");
+        JsonObject draft = findDraft("writing", string(writing, "prompt_id"));
+        if (draft != null) writingInput.setText(value(draft, "answer", ""));
+        attachDraftSave(writingInput, "writing", string(writing, "prompt_id"), "text");
+        column.addView(writingInput);
+        status = addBody("");
+        TextView submit = button(submitting ? "Gửi lại bài ôn" : "Nộp bài ôn  →");
+        submit.setOnClickListener(v -> submitReview(submit));
+        column.addView(submit);
+        if (submitting) writingInput.setEnabled(false);
+    }
+
+    private void submitReview(TextView control) {
+        if (!submitting) {
+            submittedWriting = writingInput.getText().toString().trim();
+            if (submittedWriting.split("\\s+").length < 3) {
+                writingInput.setError("Viết một câu hoàn chỉnh trước khi nộp."); return;
+            }
+            submittedListening = new String[listeningInputs.length];
+            for (int i = 0; i < listeningInputs.length; i++)
+                submittedListening[i] = listeningInputs[i].getText().toString().trim();
+            control.setEnabled(false); status.setText("Đang lưu câu viết…");
+            JsonObject draft = new JsonObject(); draft.addProperty("text", submittedWriting);
+            String promptId = string(object(attempt, "writing"), "prompt_id");
+            AuthRepository.get(this).saveReviewDraft(reviewAttemptId, "writing", promptId, draft,
+                new AuthRepository.Result<JsonObject>() {
+                    @Override public void success(JsonObject response) {
+                        if (isFinishing()) return;
+                        submitting = true; writingInput.setEnabled(false); control.setEnabled(true);
+                        submitReview(control);
+                    }
+                    @Override public void failure(String code, String message) {
+                        if (isFinishing()) return;
+                        control.setEnabled(true); status.setText(message == null
+                            ? "Không lưu được bản nháp. Hãy thử nộp lại." : message);
+                    }
+                });
             return;
         }
-        if (!speechReady || speech == null) {
-            pendingSpeech = true;
-            prepareSpeech();
-            setAudioStatus("Đang chuẩn bị giọng đọc tiếng Anh…");
-            setAudioProgress(true, 0);
+        JsonArray vocabAnswers = new JsonArray();
+        for (JsonElement itemValue : vocabulary) {
+            JsonObject item = itemValue.getAsJsonObject();
+            JsonObject answer = new JsonObject(); answer.addProperty("item_id", string(item, "item_id"));
+            answer.addProperty("seen", seenVocabulary.contains(string(item, "item_id")));
+            vocabAnswers.add(answer);
+        }
+        JsonArray listeningAnswers = new JsonArray();
+        for (int i = 0; i < questions.size(); i++) {
+            JsonObject answer = new JsonObject();
+            answer.addProperty("question_id", string(questions.get(i).getAsJsonObject(), "question_id"));
+            answer.addProperty("answer", submittedListening[i]); listeningAnswers.add(answer);
+        }
+        String key = new LearningAttemptStore(this).getOrCreateSubmissionKey(reviewAttemptId, "review");
+        control.setEnabled(false); status.setText("Đang nộp bài ôn…");
+        AuthRepository.get(this).submitReview(reviewAttemptId, key, vocabAnswers, listeningAnswers,
+            audioAssetId, playedMs, submittedWriting, new AuthRepository.Result<JsonObject>() {
+                @Override public void success(JsonObject response) {
+                    new LearningAttemptStore(ReviewFlowActivity.this).clearSubmissionKey(reviewAttemptId, "review");
+                    submissionResult = response; submitting = false; showPage(5);
+                }
+                @Override public void failure(String code, String message) {
+                    control.setEnabled(true);
+                    if ("VALIDATION_ERROR".equals(code)) {
+                        submitting = false; writingInput.setEnabled(true);
+                    }
+                    status.setText((message == null ? "Không nộp được bài ôn." : message)
+                        + " Bạn có thể gửi lại cùng câu trả lời.");
+                }
+            });
+    }
+
+    private void renderResult() {
+        addTitle("Kết quả ôn tập");
+        if (submissionResult == null) {
+            addBody("Chưa có xác nhận kết quả từ máy chủ.");
             return;
         }
-        pendingSpeech = false;
-        if (speech.isSpeaking()) {
-            activeUtteranceId = null;
-            speech.stop();
-            setAudioButton("▶ Nghe lại");
-            setAudioStatus("Đã dừng câu mẫu.");
-            setAudioProgress(false, 0);
-            return;
-        }
-        setAudioStatus("Nghe câu mẫu tiếng Anh rồi điền từ còn thiếu.");
-        setAudioProgress(false, 0);
-        activeUtteranceId = REVIEW_UTTERANCE_PREFIX + (++audioRequestCount);
-        if (speech.speak(REVIEW_SENTENCE, TextToSpeech.QUEUE_FLUSH,
-            null, activeUtteranceId) == TextToSpeech.ERROR) {
-            activeUtteranceId = null;
-            setAudioStatus("Không phát được câu mẫu trên thiết bị này.");
-            setAudioProgress(false, 0);
-            return;
-        }
-        setAudioButton("Ⅱ Dừng nghe");
+        addBody("Đúng " + value(submissionResult, "correct", "0") + "/"
+            + value(submissionResult, "total", "0") + " câu nghe.");
+        addBody("Điểm mốc được cộng: " + value(submissionResult, "points_awarded", "0"));
+        JsonObject writing = object(submissionResult, "writing");
+        addBody("Câu viết: " + value(writing, "text", ""));
+        addBody(Boolean.TRUE.equals(bool(writing, "target_used"))
+            ? "Bạn đã dùng từ mục tiêu trong câu viết." : "Hãy thử dùng từ mục tiêu trong câu viết lần sau.");
+        addBody("Transcript: " + value(submissionResult, "transcript", "Không có transcript."));
+        TextView back = button("Về lịch ôn  →");
+        back.setOnClickListener(v -> { submissionResult = null; reviewAttemptId = null; showPage(0); });
+        column.addView(back);
     }
 
-    private void setAudioButton(String label) {
-        if (page != 3) return;
-        TextView button = findViewById(R.id.playAudio);
-        if (button != null) button.setText(label);
+    private void loadReviewHistory() {
+        showPage(6);
     }
 
-    private void setAudioStatus(String status) {
-        if (page != 3) return;
-        TextView message = findViewById(R.id.reviewAudioStatus);
-        if (message != null) message.setText(status);
+    private void renderReviewHistory() {
+        addTitle("Lịch sử ôn tập");
+        status = addBody("Đang tải lịch sử ôn…");
+        AuthRepository.get(this).reviewHistory(0, 50, new AuthRepository.Result<JsonObject>() {
+            @Override public void success(JsonObject response) {
+                if (isFinishing() || page != 6) return;
+                column.removeView(status);
+                JsonArray items = array(response, "items");
+                if (items.isEmpty()) addBody("Chưa có lượt ôn nào.");
+                for (JsonElement element : items) {
+                    JsonObject item = element.getAsJsonObject();
+                    addBody(value(item, "lesson_title", "Bài học") + " · "
+                        + statusLabel(value(item, "status", "")) + " · " + value(item, "started_at", ""));
+                }
+            }
+            @Override public void failure(String code, String message) {
+                if (!isFinishing() && status != null) status.setText(message);
+            }
+        });
     }
 
-    private void setAudioProgress(boolean indeterminate, int progress) {
-        if (page != 3) return;
-        ProgressBar bar = findViewById(R.id.reviewAudioProgress);
-        if (bar == null) return;
-        bar.setIndeterminate(indeterminate);
-        if (!indeterminate) bar.setProgress(progress);
+    private void loadReminderPreference() {
+        status = addBody("Đang tải cài đặt nhắc ôn…");
+        AuthRepository.get(this).reviewReminderPreferences(new AuthRepository.Result<JsonObject>() {
+            @Override public void success(JsonObject response) {
+                if (isFinishing() || page != 0) return;
+                boolean enabled = bool(response, "enabled");
+                status.setText("Nhắc ôn qua push đang " + (enabled ? "bật" : "tắt")
+                    + ". Lịch mốc ôn vẫn luôn hiển thị trong ứng dụng.");
+                TextView toggle = button(enabled ? "Tắt nhắc push" : "Bật nhắc push");
+                toggle.setOnClickListener(v -> AuthRepository.get(ReviewFlowActivity.this)
+                    .updateReviewReminderPreference(!enabled, new AuthRepository.Result<JsonObject>() {
+                        @Override public void success(JsonObject result) {
+                            status.setText("Đã lưu lựa chọn nhắc ôn.");
+                            toggle.setText(bool(result, "enabled") ? "Push đã bật" : "Push đã tắt");
+                            toggle.setEnabled(false);
+                        }
+                        @Override public void failure(String code, String message) { status.setText(message); }
+                    }));
+                column.addView(toggle);
+                addBody("Thông báo push chỉ đến thiết bị sau khi thiết bị đăng ký token với máy chủ.");
+            }
+            @Override public void failure(String code, String message) { status.setText(message); }
+        });
     }
 
-    private void showReminderChoices() {
-        String[] milestones = {"Sau 1 ngày (D+1)", "Sau 3 ngày (D+3)",
-            "Sau 7 ngày (D+7)"};
-        int[] days = {1, 3, 7};
-        new AlertDialog.Builder(this)
-            .setTitle("Tạo lịch nhắc ôn")
-            .setItems(milestones, (dialog, choice) -> openCalendarReminder(days[choice]))
-            .setNegativeButton("Hủy", null)
-            .show();
+    private void attachDraftSave(EditText input, String kind, String itemId, String field) {
+        if (itemId == null) return;
+        input.addTextChangedListener(new TextWatcher() {
+            private Runnable pending;
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (pending != null) handler.removeCallbacks(pending);
+                String value = s.toString();
+                pending = () -> {
+                    JsonObject answer = new JsonObject(); answer.addProperty(field, value);
+                    AuthRepository.get(ReviewFlowActivity.this).saveReviewDraft(reviewAttemptId,
+                        kind, itemId, answer, new AuthRepository.Result<JsonObject>() {
+                            @Override public void success(JsonObject response) { }
+                            @Override public void failure(String code, String message) {
+                                if (status != null && page > 0) status.setText(message);
+                            }
+                        });
+                };
+                handler.postDelayed(pending, 700L);
+            }
+            @Override public void afterTextChanged(Editable s) { }
+        });
     }
 
-    private void openCalendarReminder(int days) {
-        Calendar calendar = Calendar.getInstance();
-        calendar.add(Calendar.DAY_OF_YEAR, days);
-        calendar.set(Calendar.HOUR_OF_DAY, 20);
-        calendar.set(Calendar.MINUTE, 0);
-        calendar.set(Calendar.SECOND, 0);
-        calendar.set(Calendar.MILLISECOND, 0);
-        long begin = calendar.getTimeInMillis();
-        Intent intent = new Intent(Intent.ACTION_INSERT)
-            .setData(CalendarContract.Events.CONTENT_URI)
-            .putExtra(CalendarContract.Events.TITLE,
-                "Ôn tiếng Anh · Personal Finance (D+" + days + ")")
-            .putExtra(CalendarContract.Events.DESCRIPTION,
-                "Ôn từ vựng, nghe và viết trong English App.")
-            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
-            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, begin + 30 * 60 * 1000L);
-        try {
-            startActivity(intent);
-        } catch (ActivityNotFoundException error) {
-            Toast.makeText(this, "Thiết bị chưa có ứng dụng Lịch để tạo nhắc ôn.",
-                Toast.LENGTH_LONG).show();
-        }
-    }
-
-    private void captureDrafts() {
-        if (page == 3) {
-            EditText answer = findViewById(R.id.fillAnswer);
-            if (answer != null) listeningDraft = answer.getText().toString();
-        } else if (page == 4) {
-            EditText sentence = findViewById(R.id.reviewSentence);
-            if (sentence != null) writingDraft = sentence.getText().toString();
-        }
-    }
-
-    private void showWord(boolean animate) {
-        ((TextView) findViewById(R.id.wordProgress)).setText(
-            "TỪ " + (wordIndex + 1) + " / " + WORDS.length);
-        boolean motionEnabled = Settings.Global.getFloat(getContentResolver(),
-            Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f;
-        ((ProgressBar) findViewById(R.id.reviewWordBar))
-            .setProgress(wordIndex + 1, animate && motionEnabled);
-        ((TextView) findViewById(R.id.reviewWordTitle)).setText(WORDS[wordIndex]);
-        ((TextView) findViewById(R.id.reviewWordMeaning)).setText(MEANINGS[wordIndex]);
-        ((TextView) findViewById(R.id.reviewWordExample)).setText(EXAMPLES[wordIndex]);
-        ((TextView) findViewById(R.id.reviewWordContext)).setText(CONTEXTS[wordIndex]);
-        ((TextView) findViewById(R.id.nextWord)).setText(
-            wordIndex == WORDS.length - 1 ? "Tiếp tục nghe  →" : "Từ tiếp theo  →");
-        if (animate) {
-            ScrollView scroll = findViewById(R.id.reviewScroll);
-            if (motionEnabled) scroll.smoothScrollTo(0, 0);
-            else scroll.scrollTo(0, 0);
-            animateWordCards(motionEnabled);
-            findViewById(R.id.reviewWordCard).announceForAccessibility(
-                "Từ " + (wordIndex + 1) + ": " + WORDS[wordIndex]);
+    private void restoreSeenDrafts() {
+        seenVocabulary.clear();
+        JsonArray drafts = array(attempt, "drafts");
+        for (JsonElement element : drafts) if (element.isJsonObject()) {
+            JsonObject draft = element.getAsJsonObject();
+            if ("vocabulary".equals(string(draft, "item_kind"))
+                && bool(object(draft, "answer"), "seen")) seenVocabulary.add(string(draft, "item_id"));
         }
     }
 
-    private void animateWordCards(boolean motionEnabled) {
-        int[] cards = {
-            R.id.reviewWordCard, R.id.reviewExampleCard, R.id.reviewContextCard
-        };
-        float offset = 14 * getResources().getDisplayMetrics().density;
-        for (int i = 0; i < cards.length; i++) {
-            View card = findViewById(cards[i]);
-            card.animate().cancel();
-            card.setAlpha(1f);
-            card.setTranslationY(0f);
-            if (!motionEnabled) continue;
-            card.setAlpha(0f);
-            card.setTranslationY(offset);
-            card.animate().alpha(1f).translationY(0f)
-                .setStartDelay(i * 70L).setDuration(320L)
-                .setInterpolator(new DecelerateInterpolator()).start();
+    private void restoreDrafts(String kind) { /* individual drafts are resolved by findDraft */ }
+
+    private JsonObject findDraft(String kind, String itemId) {
+        if (itemId == null) return null;
+        for (JsonElement element : array(attempt, "drafts")) if (element.isJsonObject()) {
+            JsonObject draft = element.getAsJsonObject();
+            if (kind.equals(string(draft, "item_kind")) && itemId.equals(string(draft, "item_id")))
+                return object(draft, "answer");
+        }
+        return null;
+    }
+
+    private void addTitle(String value) { column.addView(text(value, 23, 0xfff8c957, true)); }
+    private TextView addBody(String value) {
+        TextView view = text(value == null ? "" : value, 14, 0xffc4cde8, false);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.topMargin = dp(10);
+        column.addView(view, params); return view;
+    }
+    private LinearLayout card() {
+        LinearLayout card = new LinearLayout(this); card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12)); card.setBackgroundResource(R.drawable.state_card);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.topMargin = dp(10);
+        card.setLayoutParams(params); return card;
+    }
+    private TextView text(String value, int size, int color, boolean bold) {
+        TextView view = new TextView(this); view.setText(value == null ? "" : value);
+        view.setTextSize(size); view.setTextColor(color); if (bold) view.setTypeface(null, 1); return view;
+    }
+    private TextView button(String value) {
+        TextView view = text(value, 15, 0xff171a36, true); view.setGravity(android.view.Gravity.CENTER);
+        view.setPadding(dp(12), dp(12), dp(12), dp(12)); view.setBackgroundResource(R.drawable.state_button);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.topMargin = dp(12);
+        return view;
+    }
+    private EditText input(String hint) {
+        EditText field = new EditText(this); field.setHint(hint); field.setTextColor(0xfff7f8ff);
+        field.setHintTextColor(0xff8993b6); field.setMinLines(1);
+        field.setBackgroundResource(R.drawable.state_input);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.topMargin = dp(8);
+        field.setLayoutParams(params); return field;
+    }
+    private void stopPlayer() {
+        if (player != null) { try { if (player.isPlaying()) player.stop(); } catch (Exception ignored) { }
+            player.release(); player = null; }
+    }
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+    private JsonObject object(JsonObject source, String key) {
+        JsonElement value = source == null ? null : source.get(key);
+        return value != null && value.isJsonObject() ? value.getAsJsonObject() : null;
+    }
+    private JsonArray array(JsonObject source, String key) {
+        JsonElement value = source == null ? null : source.get(key);
+        return value != null && value.isJsonArray() ? value.getAsJsonArray() : new JsonArray();
+    }
+    private String string(JsonObject source, String key) {
+        JsonElement value = source == null ? null : source.get(key);
+        return value == null || value.isJsonNull() ? null : value.getAsString();
+    }
+    private String value(JsonObject source, String key, String fallback) {
+        String value = string(source, key); return value == null || value.isEmpty() ? fallback : value;
+    }
+    private long number(JsonObject source, String key) {
+        try { return source != null && source.has(key) ? source.get(key).getAsLong() : 0; }
+        catch (Exception ignored) { return 0; }
+    }
+    private boolean bool(JsonObject source, String key) {
+        try { return source != null && source.has(key) && source.get(key).getAsBoolean(); }
+        catch (Exception ignored) { return false; }
+    }
+    private String statusLabel(String value) {
+        switch (value == null ? "" : value) {
+            case "due_today": return "Đến hạn hôm nay";
+            case "upcoming": return "Sắp đến hạn";
+            case "completed": return "Đã hoàn thành";
+            case "expired": return "Đã hết hạn";
+            case "revoked": return "Nội dung đã bị thu hồi";
+            default: return "Trạng thái chưa rõ";
         }
     }
-
-    private void bind(int id, Runnable action) {
-        View view = findViewById(id);
-        if (view != null) view.setOnClickListener(v -> action.run());
-    }
-
-    private void constrainContentWidth() {
-        if (getResources().getConfiguration().screenWidthDp < 600) return;
-        LinearLayout column = findViewById(R.id.contentColumn);
-        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) column.getLayoutParams();
-        params.width = (int) (560 * getResources().getDisplayMetrics().density);
-        params.gravity = android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL;
-        column.setLayoutParams(params);
-    }
-
-    private void animateChildren() {
-        LinearLayout column = findViewById(R.id.contentColumn);
-        if (column == null || Settings.Global.getFloat(getContentResolver(),
-            Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) return;
-        float offset = 18 * getResources().getDisplayMetrics().density;
-        for (int i = 0; i < column.getChildCount(); i++) {
-            View child = column.getChildAt(i);
-            if (child.getId() == R.id.backLink) continue;
-            child.setAlpha(0f);
-            child.setTranslationY(offset);
-            child.animate().alpha(1f).translationY(0f)
-                .setStartDelay(Math.min(i - 1, 8) * 60L)
-                .setDuration(300L).setInterpolator(new DecelerateInterpolator()).start();
-        }
-    }
+    private int statusColor(String state) { return "due_today".equals(state) ? 0xfff8c957 : 0xff77e5c2; }
 
     @Override public void onBackPressed() {
-        if (page > 0) showPage(page - 1);
+        if (page == 6) { showPage(0); return; }
+        if (page > 0 && page < 5) showPage(page - 1);
+        else if (page == 5) { submissionResult = null; showPage(0); }
         else super.onBackPressed();
     }
-
-    @Override protected void onStop() {
-        if (speech != null) speech.stop();
-        pendingSpeech = false;
-        activeUtteranceId = null;
-        if (page == 3) {
-            setAudioButton("▶ Nghe lại");
-            setAudioProgress(false, 0);
-        }
-        super.onStop();
-    }
-
     @Override protected void onDestroy() {
-        mainHandler.removeCallbacksAndMessages(null);
-        if (speech != null) speech.shutdown();
-        super.onDestroy();
+        handler.removeCallbacksAndMessages(null); stopPlayer(); super.onDestroy();
     }
 }

@@ -158,11 +158,15 @@ public class HomeActivity extends UserSessionActivity {
         homeLessonsByTopic.clear();
         ((LinearLayout) findViewById(R.id.topicJourneysContainer)).removeAllViews();
         LinkedHashMap<String, LinkedHashMap<String, HomeApi.LessonSummary>> collected = new LinkedHashMap<>();
-        for (String topicId : preferences.topic_ids) collected.put(topicId, new LinkedHashMap<>());
+        List<String> browseTopicIds = new ArrayList<>(preferences.topic_ids);
+        for (String topicId : homeTopicLabels.keySet()) {
+            if (!browseTopicIds.contains(topicId)) browseTopicIds.add(topicId);
+        }
+        for (String topicId : browseTopicIds) collected.put(topicId, new LinkedHashMap<>());
         status.setText("Đang tải bài học…");
         String bandId = bandIds.containsKey(preferences.band)
             ? bandIds.get(preferences.band) : preferences.band;
-        loadLessonsForTopics(bandId, preferences.topic_ids, 0,
+        loadLessonsForTopics(bandId, browseTopicIds, 0,
             collected, null);
     }
 
@@ -214,7 +218,11 @@ public class HomeActivity extends UserSessionActivity {
         homeLessons.clear();
         homeLessonsByTopic.clear();
 
-        for (String topicId : selectedTopicIds) {
+        List<String> displayTopicIds = new ArrayList<>(selectedTopicIds);
+        for (String topicId : homeTopicLabels.keySet()) {
+            if (!displayTopicIds.contains(topicId)) displayTopicIds.add(topicId);
+        }
+        for (String topicId : displayTopicIds) {
             LinkedHashMap<String, HomeApi.LessonSummary> topicResult = collected.get(topicId);
             List<HomeApi.LessonSummary> topicLessons = new ArrayList<>();
             if (topicResult != null) {
@@ -238,8 +246,11 @@ public class HomeActivity extends UserSessionActivity {
             HomeApi.LessonSummary lesson = homeLessons.get(lessonIndex);
             TextView row = new TextView(HomeActivity.this);
             String title = lesson.title == null ? "Bài học" : lesson.title;
+            String learnerStatus = lesson.status == null ? "not_started" : lesson.status;
+            String statusLabel = "completed".equals(learnerStatus) ? "Đã hoàn thành"
+                : "in_progress".equals(learnerStatus) ? "Đang học" : "Chưa bắt đầu";
             row.setText(title + "\n" + lesson.band + " · " + lesson.topic
-                + (lesson.has_audio ? " · Có audio" : ""));
+                + (lesson.has_audio ? " · Có audio" : "") + "\n" + statusLabel);
             row.setTextColor(0xfff7f8ff);
             row.setTextSize(15);
             row.setPadding(dp(16), dp(14), dp(16), dp(14));
@@ -258,7 +269,11 @@ public class HomeActivity extends UserSessionActivity {
     private void renderTopicJourneys() {
         LinearLayout container = findViewById(R.id.topicJourneysContainer);
         container.removeAllViews();
-        for (String topicId : selectedTopicIds) {
+        List<String> displayTopicIds = new ArrayList<>(selectedTopicIds);
+        for (String topicId : homeTopicLabels.keySet()) {
+            if (!displayTopicIds.contains(topicId)) displayTopicIds.add(topicId);
+        }
+        for (String topicId : displayTopicIds) {
             List<HomeApi.LessonSummary> lessons = homeLessonsByTopic.get(topicId);
             renderTopicJourney(container, topicId, lessons == null ? new ArrayList<>() : lessons);
         }
@@ -304,13 +319,14 @@ public class HomeActivity extends UserSessionActivity {
         LearningPathView path = new LearningPathView(this);
         path.setLessonCount(2);
         path.setLessonAvailable(!lessons.isEmpty());
-        boolean vocabularyDone = LearningProgress.isVocabularyDone(this, topicId);
-        boolean listeningDone = LearningProgress.isListeningWritingDone(this, topicId);
-        path.setFirstLessonCompleted(vocabularyDone);
-        path.setSecondLessonCompleted(listeningDone);
-        path.setContentDescription("Lộ trình " + title.getText() + ". Chặng 1 từ vựng"
-            + (vocabularyDone ? " đã hoàn thành" : " đang mở")
-            + "; chặng 2 nghe và viết" + (vocabularyDone ? " đã mở" : " đang khóa"));
+        boolean hasCompleted = false;
+        for (HomeApi.LessonSummary lesson : lessons) {
+            if ("completed".equals(lesson.status)) hasCompleted = true;
+        }
+        path.setFirstLessonCompleted(hasCompleted);
+        path.setSecondLessonCompleted(false);
+        path.setContentDescription("Lộ trình " + title.getText() + ". Có "
+            + lessons.size() + " bài học, " + (hasCompleted ? "đã có bài hoàn thành" : "chưa có bài hoàn thành"));
         path.setOnLessonClickListener(stage -> openPathStage(topicId, lessons, stage));
         LinearLayout.LayoutParams pathParams = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(320));
@@ -350,13 +366,18 @@ public class HomeActivity extends UserSessionActivity {
 
     private void openPathStage(String topicId, List<HomeApi.LessonSummary> lessons, int stage) {
         if (lessons.isEmpty()) return;
-        if (stage == 0) {
-            openLesson(lessons.get(0), topicId);
-        } else if (stage == 1 && LearningProgress.isVocabularyDone(this, topicId)) {
-            Intent intent = new Intent(this, ListeningActivity.class);
-            intent.putExtra(LearningProgress.EXTRA_TOPIC_ID, topicId);
-            startActivity(intent);
+        int target = 0;
+        if (stage == 1) {
+            for (int i = 0; i < lessons.size(); i++) {
+                if (!"completed".equals(lessons.get(i).status)) { target = i; break; }
+                target = i;
+            }
+        } else {
+            for (int i = 0; i < lessons.size(); i++) {
+                if (!"completed".equals(lessons.get(i).status)) { target = i; break; }
+            }
         }
+        openLesson(lessons.get(target), topicId);
     }
 
     private int dp(float value) {

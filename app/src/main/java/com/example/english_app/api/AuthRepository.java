@@ -70,13 +70,9 @@ public final class AuthRepository {
         return instance;
     }
 
-    public void register(String username, String password, Result<UserApi.Account> result) {
-        register(username, password, null, null, result);
-    }
-
-    public void register(String username, String password, String email, String phone,
+    public void register(String username, String password, String email,
                          Result<UserApi.Account> result) {
-        authApi.register(new AuthApi.RegisterRequest(username, password, email, phone)).enqueue(callback(result));
+        authApi.register(new AuthApi.RegisterRequest(username, password, email)).enqueue(callback(result));
     }
 
     public void login(String username, String password, String deviceLabel, Result<AuthApi.Tokens> result) {
@@ -228,6 +224,21 @@ public final class AuthRepository {
     public void verifyEmail(String challengeId, String code,
                             Result<UserApi.EmailVerificationResult> result) {
         authenticated(bearer -> userApi.verifyEmail(bearer, challengeId,
+            new UserApi.OtpCodeRequest(code)), result, false);
+    }
+
+    public void startContactChange(String email, String password, Result<UserApi.EmailOtpChallenge> result) {
+        authenticated(bearer -> userApi.startContactChange(bearer,
+            new UserApi.ContactChangeRequest("email", email, password)), result, false);
+    }
+
+    public void resendContactChange(String changeId, Result<UserApi.EmailOtpChallenge> result) {
+        authenticated(bearer -> userApi.resendContactChange(bearer, changeId), result, false);
+    }
+
+    public void verifyContactChange(String changeId, String code,
+                                    Result<UserApi.EmailVerificationResult> result) {
+        authenticated(bearer -> userApi.verifyContactChange(bearer, changeId,
             new UserApi.OtpCodeRequest(code)), result, false);
     }
 
@@ -474,24 +485,39 @@ public final class AuthRepository {
     }
 
     public void lessons(String band, String topic, Result<List<HomeApi.LessonSummary>> result) {
-        lessons(band, topic, result, false);
+        loadCatalogPage(band, topic, 0, new ArrayList<>(), result, false);
     }
 
-    private void lessons(String band, String topic, Result<List<HomeApi.LessonSummary>> result, boolean retried) {
+    private void loadCatalogPage(String band, String topic, int page, List<HomeApi.LessonSummary> lessons,
+                                 Result<List<HomeApi.LessonSummary>> result, boolean retried) {
         if (accessToken == null) { result.failure("NO_SESSION", "Chưa có phiên đăng nhập."); return; }
-        homeApi.catalog("Bearer " + accessToken, band, topic).enqueue(new Callback<com.google.gson.JsonElement>() {
+        homeApi.catalog("Bearer " + accessToken, band, topic, page, 100).enqueue(new Callback<com.google.gson.JsonElement>() {
             @Override public void onResponse(Call<com.google.gson.JsonElement> call, Response<com.google.gson.JsonElement> response) {
                 if (response.isSuccessful() && response.body() != null) {
-                    try { result.success(parseLessons(response.body())); }
+                    int totalPages;
+                    try {
+                        lessons.addAll(parseLessons(response.body()));
+                        JsonObject pagination = response.body().isJsonObject()
+                            ? response.body().getAsJsonObject().getAsJsonObject("pagination") : null;
+                        totalPages = pagination == null ? 1 : pagination.get("total_pages").getAsInt();
+                    }
                     catch (Exception invalid) {
                         result.failure("INVALID_RESPONSE", "Dữ liệu danh sách bài học không đúng định dạng.");
+                        return;
+                    }
+                    if (page + 1 < totalPages) {
+                        loadCatalogPage(band, topic, page + 1, lessons, result, false);
+                    } else {
+                        result.success(lessons);
                     }
                     return;
                 }
                 UserApi.ApiError error = parseError(response);
                 if (!retried && response.code() == 401) {
                     restore(new Result<AuthApi.Tokens>() {
-                        @Override public void success(AuthApi.Tokens value) { lessons(band, topic, result, true); }
+                        @Override public void success(AuthApi.Tokens value) {
+                            loadCatalogPage(band, topic, page, lessons, result, true);
+                        }
                         @Override public void failure(String code, String message) { result.failure(code, message); }
                     });
                 } else result.failure(error.code, error.message);
@@ -552,6 +578,14 @@ public final class AuthRepository {
 
     public void lessonAudio(String contentId, Result<File> result) { lessonAudio(contentId, result, false); }
 
+    public void lessonAudioAsset(String contentId, String assetId, Result<File> result) {
+        lessonAudioAsset(contentId, assetId, null, result);
+    }
+
+    public void lessonAudioAsset(String contentId, String assetId, String attemptId, Result<File> result) {
+        lessonAudioAsset(contentId, assetId, attemptId, result, false);
+    }
+
     public void startLearningAttempt(String contentId, Result<JsonObject> result) {
         executeLearning(token -> learningApi.startAttempt(token, contentId, new JsonObject()), result, false);
     }
@@ -564,6 +598,18 @@ public final class AuthRepository {
                                    Result<JsonObject> result) {
         JsonObject body = new JsonObject(); body.addProperty("seen", true);
         executeLearning(token -> learningApi.markVocabulary(token, contentId, attemptId, itemId, body), result, false);
+    }
+
+    /** Reads the backend's legacy two-stage lesson progress compatibility record. */
+    public void lessonStageProgress(String contentId, Result<JsonObject> result) {
+        executeLearning(token -> learningApi.lessonProgress(token, contentId), result, false);
+    }
+
+    /** Writes one legacy stage flag; current attempt progress remains the primary lesson flow. */
+    public void updateLessonStageProgress(String contentId, String stageId, boolean completed,
+                                          Result<JsonObject> result) {
+        executeLearning(token -> learningApi.setLessonStageProgress(token, contentId, stageId,
+                new LearningApi.StageProgressRequest(completed)), result, false);
     }
 
     public void saveListeningDraft(String contentId, String attemptId, String questionId, String answer,
@@ -726,6 +772,17 @@ public final class AuthRepository {
         executeLearning(token -> reviewApi.updateReminderPreferences(token, body), result, false);
     }
 
+    /** Registers a device using an actual push token supplied by the platform integration. */
+    public void registerReviewReminderDevice(String deviceKey, String pushToken,
+                                             Result<JsonObject> result) {
+        executeLearning(token -> reviewApi.registerReminderDevice(token,
+                new ReviewApi.ReminderDeviceRequest(deviceKey, pushToken)), result, false);
+    }
+
+    public void removeReviewReminderDevice(String deviceKey, Result<JsonObject> result) {
+        executeLearning(token -> reviewApi.removeReminderDevice(token, deviceKey), result, false);
+    }
+
     private void executeLearning(Function<String, Call<JsonObject>> request, Result<JsonObject> result,
                                  boolean retried) {
         if (accessToken == null) { result.failure("NO_SESSION", "Chưa có phiên đăng nhập."); return; }
@@ -769,21 +826,56 @@ public final class AuthRepository {
                     return;
                 }
                 ResponseBody body = response.body();
-                fileExecutor.execute(() -> {
-                    String cacheId = UUID.nameUUIDFromBytes(contentId.getBytes(StandardCharsets.UTF_8)).toString();
-                    File output = new File(appContext.getCacheDir(), "lesson_audio_" + cacheId + ".wav");
-                    try (InputStream input = body.byteStream(); FileOutputStream stream = new FileOutputStream(output)) {
-                        byte[] buffer = new byte[8192]; int count;
-                        while ((count = input.read(buffer)) != -1) stream.write(buffer, 0, count);
-                        mainHandler.post(() -> result.success(output));
-                    } catch (Exception error) {
-                        mainHandler.post(() -> result.failure("AUDIO_DOWNLOAD_ERROR", "Không tải được audio bài học."));
-                    } finally { body.close(); }
-                });
+                String cacheId = UUID.nameUUIDFromBytes(contentId.getBytes(StandardCharsets.UTF_8)).toString();
+                cacheAudio(body, "lesson_audio_" + cacheId + ".wav", "Không tải được audio bài học.", result);
             }
             @Override public void onFailure(Call<ResponseBody> call, Throwable error) {
                 result.failure("NETWORK_ERROR", "Không kết nối được máy chủ. Vui lòng thử lại.");
             }
+        });
+    }
+
+    private void lessonAudioAsset(String contentId, String assetId, String attemptId, Result<File> result,
+                                  boolean retried) {
+        if (accessToken == null) { result.failure("NO_SESSION", "Chưa có phiên đăng nhập."); return; }
+        homeApi.lessonAudioAsset("Bearer " + accessToken, contentId, assetId, attemptId)
+                .enqueue(new Callback<ResponseBody>() {
+            @Override public void onResponse(Call<ResponseBody> call, Response<ResponseBody> response) {
+                if (!response.isSuccessful() || response.body() == null) {
+                    UserApi.ApiError error = parseError(response);
+                    if (!retried && response.code() == 401) {
+                        restore(new Result<AuthApi.Tokens>() {
+                            @Override public void success(AuthApi.Tokens value) {
+                                lessonAudioAsset(contentId, assetId, attemptId, result, true);
+                            }
+                            @Override public void failure(String code, String message) {
+                                result.failure(code, message);
+                            }
+                        });
+                    } else result.failure(error.code, error.message);
+                    return;
+                }
+                String cacheKey = contentId + "\n" + assetId + "\n" + attemptId;
+                String cacheId = UUID.nameUUIDFromBytes(cacheKey.getBytes(StandardCharsets.UTF_8)).toString();
+                cacheAudio(response.body(), "lesson_audio_asset_" + cacheId + ".wav",
+                        "Không tải được audio bài học.", result);
+            }
+            @Override public void onFailure(Call<ResponseBody> call, Throwable error) {
+                result.failure("NETWORK_ERROR", "Không kết nối được máy chủ. Vui lòng thử lại.");
+            }
+        });
+    }
+
+    private void cacheAudio(ResponseBody body, String fileName, String failureMessage, Result<File> result) {
+        fileExecutor.execute(() -> {
+            File output = new File(appContext.getCacheDir(), fileName);
+            try (InputStream input = body.byteStream(); FileOutputStream stream = new FileOutputStream(output)) {
+                byte[] buffer = new byte[8192]; int count;
+                while ((count = input.read(buffer)) != -1) stream.write(buffer, 0, count);
+                mainHandler.post(() -> result.success(output));
+            } catch (Exception error) {
+                mainHandler.post(() -> result.failure("AUDIO_DOWNLOAD_ERROR", failureMessage));
+            } finally { body.close(); }
         });
     }
 

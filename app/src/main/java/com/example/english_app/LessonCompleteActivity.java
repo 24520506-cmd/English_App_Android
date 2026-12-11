@@ -11,6 +11,8 @@ import com.google.gson.JsonParser;
 
 public class LessonCompleteActivity extends LearningBaseActivity {
     public static final String EXTRA_RESULT_JSON = "writing_submission_json";
+    private JsonObject writingSubmission;
+    private JsonObject lessonData = new JsonObject();
 
     @Override protected int layout() { return R.layout.activity_lesson_complete; }
 
@@ -20,6 +22,9 @@ public class LessonCompleteActivity extends LearningBaseActivity {
         findViewById(R.id.feedback).setVisibility(View.GONE);
         findViewById(R.id.feedback).setOnClickListener(v -> openFeedback());
         findViewById(R.id.finishStepTwo).setOnClickListener(v -> returnHome());
+        loadLessonFromIntent();
+        findViewById(R.id.summary).setVisibility(View.GONE);
+        findViewById(R.id.words).setVisibility(View.GONE);
         String raw = getIntent().getStringExtra(EXTRA_RESULT_JSON);
         if (raw != null) showSubmission(raw);
         else loadCompletedAttempt();
@@ -36,6 +41,8 @@ public class LessonCompleteActivity extends LearningBaseActivity {
             new AuthRepository.Result<JsonObject>() {
                 @Override public void success(JsonObject response) {
                     if (isFinishing()) return;
+                    JsonElement lesson = response.get("lesson");
+                    if (lesson != null && lesson.isJsonObject()) lessonData = lesson.getAsJsonObject();
                     JsonElement value = response.get("writing_submission");
                     if (value != null && value.isJsonObject()) showSubmission(value.getAsJsonObject().toString());
                     else ((TextView) findViewById(R.id.doneDesc)).setText("Lượt học đã được máy chủ xác nhận hoàn thành.");
@@ -49,25 +56,13 @@ public class LessonCompleteActivity extends LearningBaseActivity {
     private void showSubmission(String raw) {
         try {
             JsonObject response = JsonParser.parseString(raw).getAsJsonObject();
+            writingSubmission = response;
             boolean completed = response.has("completed") && response.get("completed").getAsBoolean();
             ((TextView) findViewById(R.id.done)).setText(completed ? "ĐÃ LƯU BÀI VIẾT" : "ĐANG CHỜ XÁC NHẬN");
             String status = text(response, "feedback_status");
             ((TextView) findViewById(R.id.doneDesc)).setText("Bài viết đã được máy chủ lưu thành công."
                 + ("not_configured".equals(status) ? " Nhận xét AI hiện chưa được cấu hình." : ""));
-            JsonElement answers = response.get("answers");
-            StringBuilder summary = new StringBuilder();
-            if (answers != null && answers.isJsonArray()) {
-                for (JsonElement item : answers.getAsJsonArray()) {
-                    if (!item.isJsonObject()) continue;
-                    JsonObject answer = item.getAsJsonObject();
-                    if (summary.length() > 0) summary.append("\n\n");
-                    summary.append(text(answer, "text"));
-                    JsonElement missing = answer.get("missing_target");
-                    if (missing != null && missing.isJsonArray() && !missing.getAsJsonArray().isEmpty())
-                        summary.append("\nTừ mục tiêu cần bổ sung: ").append(missing.getAsJsonArray().get(0).getAsString());
-                }
-            }
-            if (summary.length() > 0) ((TextView) findViewById(R.id.summaryBody)).setText(summary);
+            bindSubmissionSummaries(response);
             JsonObject points = response.has("points") && response.get("points").isJsonObject()
                 ? response.getAsJsonObject("points") : new JsonObject();
             ((TextView) findViewById(R.id.pointsTitle)).setText("Điểm học tập");
@@ -80,6 +75,25 @@ public class LessonCompleteActivity extends LearningBaseActivity {
         } catch (Exception ignored) {
             ((TextView) findViewById(R.id.doneDesc)).setText("Bài viết đã được máy chủ xác nhận.");
         }
+    }
+
+    private void loadLessonFromIntent() {
+        String raw = getIntent().getStringExtra(LessonDetailActivity.EXTRA_LESSON_JSON);
+        if (raw == null || raw.trim().isEmpty()) return;
+        try { lessonData = JsonParser.parseString(raw).getAsJsonObject(); }
+        catch (Exception ignored) { lessonData = new JsonObject(); }
+    }
+
+    private void bindSubmissionSummaries(JsonObject submission) {
+        LessonCompleteSummaryMapper.Summary summary = LessonCompleteSummaryMapper.from(lessonData, submission);
+        ((TextView) findViewById(R.id.summaryTitle)).setText(summary.writingTitle);
+        ((TextView) findViewById(R.id.summaryBody)).setText(summary.writingBody);
+        findViewById(R.id.summary).setVisibility(summary.answerCount == 0 ? View.GONE : View.VISIBLE);
+
+        ((TextView) findViewById(R.id.wordsTitle)).setText(summary.vocabularyTitle);
+        ((TextView) findViewById(R.id.wordsBody)).setText(summary.vocabularyBody);
+        boolean hasVocabulary = lessonData.has("vocabulary") && lessonData.get("vocabulary").isJsonArray();
+        findViewById(R.id.words).setVisibility(hasVocabulary ? View.VISIBLE : View.GONE);
     }
 
     private String text(JsonObject object, String key) {
@@ -100,6 +114,9 @@ public class LessonCompleteActivity extends LearningBaseActivity {
         intent.putExtra(LessonDetailActivity.EXTRA_ATTEMPT_ID, attemptId);
         intent.putExtra(LessonDetailActivity.EXTRA_CONTENT_ID,
             getIntent().getStringExtra(LessonDetailActivity.EXTRA_CONTENT_ID));
+        if (writingSubmission != null) {
+            intent.putExtra(WritingFeedbackActivity.EXTRA_SUBMISSION_JSON, writingSubmission.toString());
+        }
         startActivity(intent);
     }
 }

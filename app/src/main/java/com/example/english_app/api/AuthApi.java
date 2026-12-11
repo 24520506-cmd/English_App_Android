@@ -16,7 +16,7 @@ public interface AuthApi {
     @GET("auth/session") Call<SessionResult> session(
             @Header("Authorization") String bearer);
     @POST("auth/logout") Call<Void> logout(@Header("Authorization") String bearer);
-    @POST("auth/activity") Call<Void> activity(@Header("Authorization") String bearer);
+    @POST("me/activity") Call<Void> activity(@Header("Authorization") String bearer);
 
     @POST("auth/password-reset/challenges") Call<PasswordResetChallenge> startPasswordReset(
             @Body RecoveryStartRequest request);
@@ -31,9 +31,9 @@ public interface AuthApi {
             @Body RecoveryCompleteRequest request);
 
     final class RegisterRequest {
-        public final String username, password, email, phone;
-        public RegisterRequest(String username, String password, String email, String phone) {
-            this.username = username; this.password = password; this.email = email; this.phone = phone;
+        public final String username, password, email;
+        public RegisterRequest(String username, String password, String email) {
+            this.username = username; this.password = password; this.email = email;
         }
     }
 

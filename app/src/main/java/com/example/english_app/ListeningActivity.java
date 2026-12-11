@@ -9,6 +9,7 @@ import android.text.TextWatcher;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.RadioButton;
@@ -17,6 +18,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.example.english_app.api.AuthRepository;
+import com.example.english_app.api.LearningDraftStore;
 import com.example.english_app.api.LearningAttemptStore;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -33,6 +35,8 @@ public class ListeningActivity extends LearningBaseActivity {
         RadioGroup choices;
         List<String> options = new ArrayList<>();
         Runnable pendingSave;
+        boolean saveInFlight;
+        String queuedValue;
 
         String value() {
             if (choices != null) {
@@ -72,11 +76,12 @@ public class ListeningActivity extends LearningBaseActivity {
     private String contentId, attemptId, audioAssetId;
     private JsonObject lesson;
     private MediaPlayer player;
-    private boolean audioCompleted, submitting;
+    private boolean audioCompleted, playerPrepared, submitting, restoringSnapshot;
     private long playedMs;
     private TextView notice, audioBody, audioTime;
     private ProgressBar audioProgress;
-    private View playButton, submitButton;
+    private Button playButton;
+    private View submitButton;
 
     @Override protected int layout() { return R.layout.activity_listening; }
 
@@ -101,7 +106,7 @@ public class ListeningActivity extends LearningBaseActivity {
         findViewById(R.id.gap).setVisibility(View.GONE);
         ((TextView) findViewById(R.id.title)).setText(string(lesson, "title") == null ? "Luyện nghe" : string(lesson, "title"));
 
-        playButton.setOnClickListener(v -> playAudio());
+        playButton.setOnClickListener(v -> toggleAudio());
         submitButton.setOnClickListener(v -> {
             if (submitting) submitToServer();
             else saveDraftsThenSubmit(0);
@@ -132,7 +137,7 @@ public class ListeningActivity extends LearningBaseActivity {
             column.addView(card, before + i, cardParams);
             TextView title = new TextView(this);
             title.setText("Câu " + (i + 1));
-            title.setTextColor(0xfff4f6ff); title.setTextSize(15); title.setTypeface(null, 1);
+            title.setTextColor(0xfff4f6ff); title.setTextSize(15); title.setTypeface(null, android.graphics.Typeface.BOLD);
             card.addView(title);
             TextView body = new TextView(this);
             String prompt = string(question, "question", "sentence");
@@ -151,7 +156,9 @@ public class ListeningActivity extends LearningBaseActivity {
                     radio.setId(View.generateViewId()); radio.setText(choice);
                     radio.setTextColor(0xfff4f6ff); input.choices.addView(radio);
                 }
-                input.choices.setOnCheckedChangeListener((group, checkedId) -> scheduleDraftSave(input));
+                input.choices.setOnCheckedChangeListener((group, checkedId) -> {
+                    if (!restoringSnapshot) scheduleDraftSave(input);
+                });
                 card.addView(input.choices);
             } else {
                 input.text = new EditText(this);
@@ -159,7 +166,9 @@ public class ListeningActivity extends LearningBaseActivity {
                 input.text.setTextColor(0xfff4f6ff); input.text.setHintTextColor(0xffb8c4e1);
                 input.text.addTextChangedListener(new TextWatcher() {
                     @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
-                    @Override public void onTextChanged(CharSequence s, int start, int before, int count) { scheduleDraftSave(input); }
+                    @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                        if (!restoringSnapshot) scheduleDraftSave(input);
+                    }
                     @Override public void afterTextChanged(Editable s) { }
                 });
                 card.addView(input.text);
@@ -169,10 +178,12 @@ public class ListeningActivity extends LearningBaseActivity {
     }
 
     private void loadAttemptSnapshot() {
+        restoreLocalDrafts();
         AuthRepository.get(this).learningAttempt(contentId, attemptId,
             new AuthRepository.Result<JsonObject>() {
                 @Override public void success(JsonObject response) {
                     if (isFinishing()) return;
+                    restoringSnapshot = true;
                     JsonElement progressElement = response.get("progress");
                     JsonObject progress = object(progressElement);
                     audioCompleted = progress.has("audio_completed") && progress.get("audio_completed").getAsBoolean();
@@ -186,16 +197,61 @@ public class ListeningActivity extends LearningBaseActivity {
                             for (AnswerInput input : inputs) if (id != null && id.equals(input.questionId)) input.restore(answer == null ? "" : answer);
                         }
                     }
+                    restoreLocalDrafts();
+                    restoringSnapshot = false;
+                    syncLocalDrafts();
                 }
-                @Override public void failure(String code, String message) { showError(message); }
+                @Override public void failure(String code, String message) {
+                    syncLocalDrafts();
+                    if (!isFinishing()) notice.setText("Đang khôi phục bản nháp trên thiết bị.");
+                }
             });
+    }
+
+    private void restoreLocalDrafts() {
+        boolean wasRestoring = restoringSnapshot;
+        restoringSnapshot = true;
+        LearningDraftStore localDrafts = new LearningDraftStore(this);
+        for (AnswerInput input : inputs) {
+            String local = localDrafts.read(attemptId, "listening", input.questionId);
+            if (local != null) input.restore(local);
+        }
+        restoringSnapshot = wasRestoring;
+    }
+
+    private void syncLocalDrafts() {
+        LearningDraftStore localDrafts = new LearningDraftStore(this);
+        for (AnswerInput input : inputs) {
+            String local = localDrafts.read(attemptId, "listening", input.questionId);
+            if (local != null) scheduleDraftSave(input);
+        }
+    }
+
+    private void toggleAudio() {
+        if (player != null) {
+            if (!playerPrepared) return;
+            if (player.isPlaying()) {
+                player.pause();
+                handler.removeCallbacks(playbackTicker);
+                playButton.setText("▶ Tiếp tục audio");
+                audioBody.setText("Audio đã tạm dừng.");
+            } else {
+                player.start();
+                handler.post(playbackTicker);
+                playButton.setText("Ⅱ Tạm dừng");
+                audioBody.setText("Audio đang phát.");
+            }
+            return;
+        }
+        playAudio();
     }
 
     private void playAudio() {
         if (audioAssetId == null || contentId == null) { showError("Bài học chưa có audio."); return; }
         playButton.setEnabled(false);
+        playButton.setText("Đang tải audio…");
         audioBody.setText("Đang tải audio…");
-        AuthRepository.get(this).lessonAudio(contentId, new AuthRepository.Result<File>() {
+        AuthRepository.Result<File> audioResult = new AuthRepository.Result<File>() {
             @Override public void success(File file) {
                 if (isFinishing()) return;
                 releasePlayer();
@@ -203,32 +259,43 @@ public class ListeningActivity extends LearningBaseActivity {
                     player = new MediaPlayer();
                     player.setDataSource(file.getAbsolutePath());
                     player.setOnPreparedListener(mp -> {
+                        playerPrepared = true;
+                        playButton.setEnabled(true);
+                        playButton.setText("Ⅱ Tạm dừng");
                         audioProgress.setProgress(0); audioTime.setText("Đang phát audio");
-                        audioBody.setText("Hãy nghe hết audio để tiếp tục."); mp.start(); handler.post(playbackTicker);
+                        audioBody.setText("Audio đang phát."); mp.start(); handler.post(playbackTicker);
                     });
                     player.setOnCompletionListener(mp -> {
                         handler.removeCallbacks(playbackTicker);
                         playedMs = Math.max(1, mp.getDuration());
                         audioProgress.setProgress(100); audioTime.setText("Đã phát xong");
                         audioBody.setText("Đang xác nhận tiến độ nghe…");
+                        playButton.setText("↻ Nghe lại audio");
                         completeAudioOnServer(); releasePlayer();
                     });
                     player.setOnErrorListener((mp, what, extra) -> {
-                        playButton.setEnabled(true); showError("Không phát được audio."); releasePlayer(); return true;
+                        playButton.setEnabled(true); playButton.setText("▶ Thử phát lại");
+                        showError("Không phát được audio."); releasePlayer(); return true;
                     });
                     player.prepareAsync();
-                } catch (Exception error) { playButton.setEnabled(true); showError("Không phát được audio."); releasePlayer(); }
+                } catch (Exception error) {
+                    playButton.setEnabled(true); playButton.setText("▶ Thử phát lại");
+                    showError("Không phát được audio."); releasePlayer();
+                }
             }
-            @Override public void failure(String code, String message) { playButton.setEnabled(true); showError(message); }
-        });
+            @Override public void failure(String code, String message) {
+                playButton.setEnabled(true); playButton.setText("▶ Thử phát lại"); showError(message);
+            }
+        };
+        AuthRepository.get(this).lessonAudioAsset(contentId, audioAssetId, attemptId, audioResult);
     }
 
     private void completeAudioOnServer() {
         if (playedMs <= 0) { showError("Không xác định được thời lượng audio."); return; }
         AuthRepository.get(this).completeListeningAudio(contentId, attemptId, audioAssetId, playedMs,
             new AuthRepository.Result<JsonObject>() {
-                @Override public void success(JsonObject response) { audioCompleted = true; playButton.setEnabled(true); audioBody.setText("Đã nghe hết audio và lưu tiến độ."); }
-                @Override public void failure(String code, String message) { playButton.setEnabled(true); showError(message); audioBody.setText("Audio đã phát hết. Chạm phát lại để xác nhận với máy chủ."); }
+                @Override public void success(JsonObject response) { audioCompleted = true; playButton.setEnabled(true); playButton.setText("↻ Nghe lại audio"); audioBody.setText("Đã nghe hết audio và lưu tiến độ."); }
+                @Override public void failure(String code, String message) { playButton.setEnabled(true); playButton.setText("↻ Nghe lại audio"); showError(message); audioBody.setText("Audio đã phát hết. Chạm phát lại để xác nhận với máy chủ."); }
             });
     }
 
@@ -236,43 +303,54 @@ public class ListeningActivity extends LearningBaseActivity {
         if (submitting) return;
         if (index == 0) {
             for (AnswerInput input : inputs) if (TextUtils.isEmpty(input.value())) { showError("Vui lòng trả lời tất cả câu hỏi nghe."); return; }
-            if (!audioCompleted) { showError("Hãy phát hết audio và chờ máy chủ xác nhận trước khi nộp."); return; }
-            submitting = true; submitButton.setEnabled(false);
+            submitting = true;
+            submitButton.setEnabled(false);
+            if (submitButton instanceof Button) ((Button) submitButton).setText("Đang nộp bài nghe…");
+            notice.setText("Đang gửi câu trả lời lên máy chủ…");
             for (AnswerInput input : inputs) {
                 if (input.pendingSave != null) handler.removeCallbacks(input.pendingSave);
                 if (input.text != null) input.text.setEnabled(false);
                 if (input.choices != null) for (int i = 0; i < input.choices.getChildCount(); i++) input.choices.getChildAt(i).setEnabled(false);
             }
         }
-        if (index >= inputs.size()) { submitToServer(); return; }
-        AnswerInput input = inputs.get(index);
-        AuthRepository.get(this).saveListeningDraft(contentId, attemptId, input.questionId, input.value(),
-            new AuthRepository.Result<JsonObject>() {
-                @Override public void success(JsonObject response) { saveDraftsThenSubmit(index + 1); }
-                @Override public void failure(String code, String message) {
-                    submitting = false; submitButton.setEnabled(true);
-                    for (AnswerInput saved : inputs) {
-                        if (saved.text != null) saved.text.setEnabled(true);
-                        if (saved.choices != null) for (int i = 0; i < saved.choices.getChildCount(); i++) saved.choices.getChildAt(i).setEnabled(true);
-                    }
-                    showError(message);
-                }
-            });
+        submitToServer();
     }
 
     private void scheduleDraftSave(AnswerInput input) {
         if (contentId == null || attemptId == null || submitting || input.questionId == null) return;
         if (input.pendingSave != null) handler.removeCallbacks(input.pendingSave);
-        input.pendingSave = () -> {
-            String answer = input.value();
-            if (answer.isEmpty()) return;
-            AuthRepository.get(this).saveListeningDraft(contentId, attemptId, input.questionId, answer,
-                new AuthRepository.Result<JsonObject>() {
-                    @Override public void success(JsonObject response) { notice.setText("Đã lưu bản nháp câu nghe."); }
-                    @Override public void failure(String code, String message) { showError(message); }
-                });
-        };
+        String answerNow = input.value();
+        new LearningDraftStore(this).save(attemptId, "listening", input.questionId, answerNow);
+        input.pendingSave = () -> saveDraft(input, answerNow);
         handler.postDelayed(input.pendingSave, 700L);
+    }
+
+    private void saveDraft(AnswerInput input, String value) {
+        if (contentId == null || attemptId == null || isFinishing()) return;
+        if (input.saveInFlight) { input.queuedValue = value; return; }
+        input.saveInFlight = true;
+        AuthRepository.get(this).saveListeningDraft(contentId, attemptId, input.questionId, value,
+            new AuthRepository.Result<JsonObject>() {
+                @Override public void success(JsonObject response) {
+                    new LearningDraftStore(ListeningActivity.this).clearIfMatches(attemptId, "listening", input.questionId, value);
+                    finishDraftSave(input, value, true);
+                }
+                @Override public void failure(String code, String message) {
+                    finishDraftSave(input, value, false);
+                }
+            });
+    }
+
+    private void finishDraftSave(AnswerInput input, String sentValue, boolean success) {
+        input.saveInFlight = false;
+        if (isFinishing()) return;
+        String latest = new LearningDraftStore(this).read(attemptId, "listening", input.questionId);
+        String queued = input.queuedValue;
+        input.queuedValue = null;
+        if (queued != null && !queued.equals(sentValue)) saveDraft(input, queued);
+        else if (!success) notice.setText("Đang giữ bản nháp trên thiết bị để đồng bộ lại.");
+        else if (latest == null) notice.setText("Đã đồng bộ bản nháp câu nghe.");
+        else if (!latest.equals(sentValue)) saveDraft(input, latest);
     }
 
     private void submitToServer() {
@@ -287,14 +365,17 @@ public class ListeningActivity extends LearningBaseActivity {
             new AuthRepository.Result<JsonObject>() {
                 @Override public void success(JsonObject response) {
                     store.clearSubmissionKey(attemptId, "listening");
+                    new LearningDraftStore(ListeningActivity.this).clearKind(attemptId, "listening");
                     android.content.Intent intent = flowIntent(ListeningResultActivity.class);
                     intent.putExtra(ListeningResultActivity.EXTRA_RESULT_JSON, response.toString());
                     startActivity(intent); finish();
                 }
                 @Override public void failure(String code, String message) {
                     submitButton.setEnabled(true);
+                    if (submitButton instanceof Button) ((Button) submitButton).setText("Nộp lại bài nghe  →");
                     if ("VALIDATION_ERROR".equals(code)) {
                         submitting = false;
+                        if (submitButton instanceof Button) ((Button) submitButton).setText("Nộp bài nghe  →");
                         for (AnswerInput input : inputs) {
                             if (input.text != null) input.text.setEnabled(true);
                             if (input.choices != null) for (int i = 0; i < input.choices.getChildCount(); i++) input.choices.getChildAt(i).setEnabled(true);
@@ -326,7 +407,14 @@ public class ListeningActivity extends LearningBaseActivity {
         return null;
     }
     private String formatTime(int ms) { int seconds = Math.max(0, ms / 1000); return String.format(java.util.Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60); }
-    private void releasePlayer() { handler.removeCallbacks(playbackTicker); if (player != null) { try { if (player.isPlaying()) player.stop(); } catch (Exception ignored) { } player.release(); player = null; } }
+    private void releasePlayer() {
+        handler.removeCallbacks(playbackTicker);
+        if (player != null) {
+            try { if (player.isPlaying()) player.stop(); } catch (Exception ignored) { }
+            player.release(); player = null;
+        }
+        playerPrepared = false;
+    }
     @Override protected void onDestroy() {
         for (AnswerInput input : inputs) if (input.pendingSave != null) handler.removeCallbacks(input.pendingSave);
         releasePlayer(); super.onDestroy();

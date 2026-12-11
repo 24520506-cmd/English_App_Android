@@ -1,6 +1,5 @@
 package com.example.english_app;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.EditText;
@@ -30,7 +29,7 @@ public class WritingRevisionActivity extends LearningBaseActivity {
         ((TextView) findViewById(R.id.oldBody)).setText(
             getIntent().getStringExtra("writing_original") == null
                 ? "Không có bản gốc được truyền vào." : getIntent().getStringExtra("writing_original"));
-        findViewById(R.id.finishStepTwo).setOnClickListener(v -> returnToFeedback());
+        findViewById(R.id.finishStepTwo).setOnClickListener(v -> finish());
         if (attemptId == null || promptId == null) {
             message.setText("Thiếu thông tin câu viết. Hãy mở từ trang nhận xét bài học.");
             send.setEnabled(false);
@@ -48,9 +47,7 @@ public class WritingRevisionActivity extends LearningBaseActivity {
             new AuthRepository.Result<JsonObject>() {
                 @Override public void success(JsonObject response) {
                     if (isFinishing()) return;
-                    message.setText("Đã gửi câu sửa. Nhận xét mới đang được xử lý.");
-                    revision.setEnabled(false);
-                    ((TextView) send).setText("Đã gửi câu sửa");
+                    openResult(value);
                 }
                 @Override public void failure(String code, String error) {
                     if (isFinishing()) return;
@@ -59,16 +56,17 @@ public class WritingRevisionActivity extends LearningBaseActivity {
                     AuthRepository.get(WritingRevisionActivity.this).writingFeedback(attemptId,
                         new AuthRepository.Result<JsonObject>() {
                             @Override public void success(JsonObject result) {
-                                if (hasCorrection(result, promptId)) {
-                                    message.setText("Câu sửa đã được máy chủ lưu và đang nhận xét.");
-                                    revision.setEnabled(false);
-                                    ((TextView) send).setText("Đã gửi câu sửa");
+                                if (isFinishing()) return;
+                                String saved = savedCorrection(result);
+                                if (saved != null) {
+                                    openResult(saved);
                                 } else {
                                     message.setText(error == null ? "Không gửi được câu sửa." : error);
                                     send.setEnabled(true);
                                 }
                             }
                             @Override public void failure(String checkCode, String checkMessage) {
+                                if (isFinishing()) return;
                                 message.setText(error == null ? "Không xác nhận được trạng thái câu sửa. Thử tải nhận xét lại." : error);
                                 send.setEnabled(true);
                             }
@@ -77,14 +75,22 @@ public class WritingRevisionActivity extends LearningBaseActivity {
             });
     }
 
-    private boolean hasCorrection(JsonObject response, String prompt) {
+    private void openResult(String saved) {
+        startActivity(WritingFeedbackActivity.revisionResult(this, attemptId, promptId,
+            getIntent().getStringExtra("writing_original"), saved));
+        finish();
+    }
+
+    private String savedCorrection(JsonObject response) {
         JsonElement versionsValue = response.get("writing_versions");
-        if (versionsValue == null || !versionsValue.isJsonArray()) return false;
+        if (versionsValue == null || !versionsValue.isJsonArray()) return null;
         for (JsonElement value : versionsValue.getAsJsonArray()) if (value.isJsonObject()) {
             JsonObject row = value.getAsJsonObject();
-            if (prompt.equals(string(row, "prompt_id")) && "2".equals(string(row, "version"))) return true;
+            if (promptId.equals(string(row, "prompt_id")) && "2".equals(string(row, "version"))) {
+                return string(row, "text");
+            }
         }
-        return false;
+        return null;
     }
 
     private String string(JsonObject object, String key) {
@@ -92,9 +98,4 @@ public class WritingRevisionActivity extends LearningBaseActivity {
         return value == null || value.isJsonNull() ? "" : value.getAsString();
     }
 
-    private void returnToFeedback() {
-        Intent intent = new Intent(this, WritingFeedbackActivity.class);
-        intent.putExtra(LessonDetailActivity.EXTRA_ATTEMPT_ID, attemptId);
-        startActivity(intent); finish();
-    }
 }

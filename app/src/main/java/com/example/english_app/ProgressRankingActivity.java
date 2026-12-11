@@ -12,10 +12,16 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.activity.OnBackPressedCallback;
 import com.example.english_app.api.AuthRepository;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+
+import java.text.ParsePosition;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 public class ProgressRankingActivity extends UserSessionActivity {
     public static final String EXTRA_SCREEN = "screen";
@@ -38,9 +44,13 @@ public class ProgressRankingActivity extends UserSessionActivity {
     private int rankPeriod;
     private boolean backToProfile;
     private int historyPage;
+    private JsonObject historyWritingSubmission;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { navigateBack(); }
+        });
         getWindow().setStatusBarColor(0xff151932);
         getWindow().setNavigationBarColor(0xff151932);
         screen = state == null ? getIntent().getIntExtra(EXTRA_SCREEN, SCREEN_PROGRESS)
@@ -68,7 +78,7 @@ public class ProgressRankingActivity extends UserSessionActivity {
     private void show(int next) {
         screen = next;
         setContentView(LAYOUTS[screen]);
-        bind(R.id.backLink, this::onBackPressed);
+        bind(R.id.backLink, this::navigateBack);
         bind(R.id.openActivity, () -> show(1));
         bind(R.id.openHistory, () -> show(2));
         bind(R.id.openHistoryDetail, () -> show(SCREEN_HISTORY_DETAIL));
@@ -78,9 +88,14 @@ public class ProgressRankingActivity extends UserSessionActivity {
             if (attemptId == null) return;
             Intent intent = new Intent(this, WritingFeedbackActivity.class);
             intent.putExtra(LessonDetailActivity.EXTRA_ATTEMPT_ID, attemptId);
+            String contentId = getIntent().getStringExtra(LessonDetailActivity.EXTRA_CONTENT_ID);
+            if (contentId != null) intent.putExtra(LessonDetailActivity.EXTRA_CONTENT_ID, contentId);
+            if (historyWritingSubmission != null) {
+                intent.putExtra(WritingFeedbackActivity.EXTRA_SUBMISSION_JSON,
+                    historyWritingSubmission.toString());
+            }
             startActivity(intent);
         });
-        bind(R.id.editPublicName, this::editPublicName);
         for (int i = 0; i < 3; i++) {
             final int selected = i;
             bind(new int[]{R.id.rank0, R.id.rank1, R.id.rank2}[i], () -> {
@@ -209,8 +224,8 @@ public class ProgressRankingActivity extends UserSessionActivity {
         int page = response.has("page") ? response.get("page").getAsInt() : historyPage;
         int size = response.has("size") ? response.get("size").getAsInt() : 50;
         int total = response.has("total") ? response.get("total").getAsInt() : 0;
-        pageTitle.setText("LỊCH SỬ TÀI KHOẢN · " + total + " lượt");
-        pageTitle.setTextColor(0xfff6c85e); pageTitle.setTextSize(13); pageTitle.setTypeface(null, 1);
+        pageTitle.setText(total + " lượt học");
+        pageTitle.setTextColor(0xfff6c85e); pageTitle.setTextSize(13); pageTitle.setTypeface(null, android.graphics.Typeface.BOLD);
         pageTitle.setPadding(0, dp(16), 0, dp(8)); list.addView(pageTitle);
         JsonElement rows = response.get("items");
         int count = 0;
@@ -222,14 +237,17 @@ public class ProgressRankingActivity extends UserSessionActivity {
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.topMargin = dp(8);
             list.addView(card, params);
             TextView title = new TextView(this); title.setText(value(item, "title", "Bài học"));
-            title.setTextColor(0xfff7f8ff); title.setTextSize(15); title.setTypeface(null, 1); card.addView(title);
-            String status = "completed".equals(value(item, "status", "")) ? "Đã hoàn thành" : "Đang học";
-            String step = value(item, "current_step", "");
+            title.setTextColor(0xfff7f8ff); title.setTextSize(15); title.setTypeface(null, android.graphics.Typeface.BOLD); card.addView(title);
+            String rawStatus = value(item, "status", "");
+            String status = "completed".equals(rawStatus) ? "Đã hoàn thành"
+                : "in_progress".equals(rawStatus) ? "Đang học" : rawStatus;
+            String step = "completed".equals(rawStatus) ? ""
+                : historyStepLabel(value(item, "current_step", ""));
             String accuracy = value(item, "best_listening_accuracy", "");
             TextView meta = new TextView(this);
             meta.setText(status + (step.isEmpty() ? "" : " · " + step)
-                + (accuracy.isEmpty() ? "" : " · Nghe tốt nhất " + accuracy + "%")
-                + "\n" + value(item, "started_at", ""));
+                + "\n" + formatHistoryDate(value(item, "started_at", "Thời gian chưa có"))
+                + (accuracy.isEmpty() ? "" : "\nNghe tốt nhất " + accuracy + "%"));
             meta.setTextColor(0xffc4cde8); meta.setTextSize(12); meta.setPadding(0, dp(5), 0, 0); card.addView(meta);
             card.setClickable(true);
             card.setOnClickListener(v -> {
@@ -260,9 +278,54 @@ public class ProgressRankingActivity extends UserSessionActivity {
         return item == null || item.isJsonNull() || item.getAsString().isEmpty() ? fallback : item.getAsString();
     }
 
+    private String historyStepLabel(String step) {
+        switch (step) {
+            case "vocabulary": return "Từ vựng";
+            case "listening": return "Nghe";
+            case "writing": return "Viết";
+            case "listening_writing": return "Nghe và viết";
+            case "completed": return "Hoàn thành";
+            default: return step;
+        }
+    }
+
+    private String formatHistoryDate(String timestamp) {
+        if (timestamp == null || timestamp.trim().isEmpty()) return "Thời gian chưa có";
+        String normalized = timestamp.trim().replaceFirst("(\\.\\d{3})\\d+(?=Z|[+-]\\d{2}:?\\d{2}$)", "$1");
+        String[] patterns = {
+            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss.SSSX",
+            "yyyy-MM-dd'T'HH:mm:ssX",
+            "yyyy-MM-dd'T'HH:mm:ss"
+        };
+        Date parsed = null;
+        for (String pattern : patterns) {
+            SimpleDateFormat parser = new SimpleDateFormat(pattern, Locale.US);
+            parser.setLenient(false);
+            ParsePosition position = new ParsePosition(0);
+            Date candidate = parser.parse(normalized, position);
+            if (candidate != null && position.getIndex() == normalized.length()) {
+                parsed = candidate;
+                break;
+            }
+        }
+        if (parsed == null) {
+            String fallback = normalized.replace('T', ' ').replaceFirst("Z$", "");
+            return fallback.length() > 16 ? fallback.substring(0, 16) : fallback;
+        }
+        return android.text.format.DateFormat.getDateFormat(this).format(parsed)
+            + " · " + android.text.format.DateFormat.getTimeFormat(this).format(parsed);
+    }
+
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 
     private void loadHistoryAttempt() {
+        historyWritingSubmission = null;
+        View openWriting = findViewById(R.id.openWriting);
+        if (openWriting != null) openWriting.setVisibility(View.GONE);
+        View resume = findViewById(R.id.resumeHistoryAttempt);
+        resume.setVisibility(View.GONE);
         String contentId = getIntent().getStringExtra(LessonDetailActivity.EXTRA_CONTENT_ID);
         String attemptId = getIntent().getStringExtra(LessonDetailActivity.EXTRA_ATTEMPT_ID);
         if (contentId == null || attemptId == null || attemptId.isEmpty()) {
@@ -276,8 +339,19 @@ public class ProgressRankingActivity extends UserSessionActivity {
                 @Override public void success(JsonObject response) {
                     if (isFinishing() || screen != SCREEN_HISTORY_DETAIL) return;
                     String status = value(response, "status", "in_progress");
+                    boolean revoked = response.has("content_revoked")
+                        && response.get("content_revoked").getAsBoolean();
                     setTextIfPresent(R.id.historyDetailStatus,
-                        "completed".equals(status) ? "ĐÃ HOÀN THÀNH" : "ĐANG HỌC");
+                        revoked ? "PHIÊN BẢN ĐÃ THU HỒI"
+                            : "completed".equals(status) ? "ĐÃ HOÀN THÀNH" : "ĐANG HỌC");
+                    if ("in_progress".equals(status) && !revoked) {
+                        resume.setVisibility(View.VISIBLE);
+                        resume.setOnClickListener(v -> {
+                            Intent lessonDetail = new Intent(ProgressRankingActivity.this, LessonDetailActivity.class);
+                            lessonDetail.putExtra(LessonDetailActivity.EXTRA_CONTENT_ID, contentId);
+                            startActivity(lessonDetail);
+                        });
+                    }
                     JsonObject lesson = response.has("lesson") && response.get("lesson").isJsonObject()
                         ? response.getAsJsonObject("lesson") : new JsonObject();
                     setTextIfPresent(R.id.historyDetailSubtitle, value(lesson, "title", "Bài học"));
@@ -298,8 +372,11 @@ public class ProgressRankingActivity extends UserSessionActivity {
                     JsonObject writing = response.has("writing_submission") && response.get("writing_submission").isJsonObject()
                         ? response.getAsJsonObject("writing_submission") : null;
                     if (writing == null) setTextIfPresent(R.id.historyWritingBody, "Chưa nộp bài viết.");
-                    else setTextIfPresent(R.id.historyWritingBody, "Đã nộp · nhận xét "
-                        + value(writing, "feedback_status", "đang chờ"));
+                    else {
+                        historyWritingSubmission = writing;
+                        setTextIfPresent(R.id.historyWritingBody, "Đã nộp · "
+                            + writingFeedbackStatusLabel(value(writing, "feedback_status", "")));
+                    }
                     findViewById(R.id.openWriting).setVisibility(writing == null ? View.GONE : View.VISIBLE);
                     loadMilestonesForAttempt(attemptId);
                 }
@@ -307,6 +384,19 @@ public class ProgressRankingActivity extends UserSessionActivity {
                     setTextIfPresent(R.id.historyDetailSubtitle, message == null ? "Không tải được chi tiết." : message);
                 }
             });
+    }
+
+    private String writingFeedbackStatusLabel(String status) {
+        switch (status) {
+            case "queued": return "đang chờ nhận xét AI";
+            case "processing": return "AI đang tạo nhận xét";
+            case "ready": return "đã có nhận xét AI";
+            case "retryable_error": return "AI đang tự thử lại · chưa có nhận xét";
+            case "deferred_quota": return "đang chờ lượt nhận xét AI";
+            case "failed": return "nhận xét AI thất bại";
+            case "not_configured": return "dịch vụ nhận xét AI chưa được cấu hình";
+            default: return status.isEmpty() ? "đang chờ nhận xét AI" : status;
+        }
     }
 
     private void loadMilestonesForAttempt(String attemptId) {
@@ -356,9 +446,12 @@ public class ProgressRankingActivity extends UserSessionActivity {
                     if (rows != null) rows.removeAllViews();
                     boolean hasMe = false;
                     JsonObject me = null;
+                    java.util.HashSet<String> renderedProfiles = new java.util.HashSet<>();
                     for (JsonElement element : items) {
                         if (!element.isJsonObject()) continue;
                         JsonObject item = element.getAsJsonObject();
+                        String profileId = value(item, "public_profile_id", "");
+                        if (!profileId.isEmpty() && !renderedProfiles.add(profileId)) continue;
                         boolean isMe = item.has("is_me") && item.get("is_me").getAsBoolean();
                         hasMe |= isMe;
                         if (isMe) me = item;
@@ -398,7 +491,8 @@ public class ProgressRankingActivity extends UserSessionActivity {
     private void addRankingRow(LinearLayout rows, JsonObject item) {
         if (rows == null) return;
         TextView row = new TextView(this);
-        row.setText("#" + value(item, "rank", "—") + "  " + value(item, "name", "Người học")
+        String displayName = value(item, "name", "Người học");
+        row.setText("#" + value(item, "rank", "—") + "  " + displayName
             + "\n" + value(item, "points", "0") + " điểm"
             + accuracySuffix(item));
         row.setTextColor(0xfff7f8ff); row.setTextSize(14);
@@ -412,42 +506,6 @@ public class ProgressRankingActivity extends UserSessionActivity {
                 reportPublicName(profileId); return true;
             });
         }
-    }
-
-    private void editPublicName() {
-        AuthRepository.get(this).publicName(new AuthRepository.Result<JsonObject>() {
-            @Override public void success(JsonObject profile) {
-                if (isFinishing()) return;
-                EditText name = new EditText(ProgressRankingActivity.this);
-                name.setSingleLine(true); name.setHint("Tên hiển thị (để trống để dùng bí danh)");
-                String current = value(profile, "display_name", ""); name.setText(current);
-                name.setSelection(name.getText().length());
-                String cooldown = value(profile, "next_change_at", "");
-                TextView hint = new TextView(ProgressRankingActivity.this);
-                hint.setText(cooldown.isEmpty() ? "Tên này sẽ xuất hiện trên bảng xếp hạng công khai."
-                    : "Lần đổi tên tiếp theo: " + cooldown);
-                hint.setTextColor(0xffc4cde8); hint.setPadding(0, dp(8), 0, dp(8));
-                LinearLayout content = new LinearLayout(ProgressRankingActivity.this);
-                content.setOrientation(LinearLayout.VERTICAL); content.setPadding(dp(20), dp(8), dp(20), 0);
-                content.addView(hint); content.addView(name);
-                new AlertDialog.Builder(ProgressRankingActivity.this)
-                    .setTitle("Tên trên bảng xếp hạng").setView(content)
-                    .setNegativeButton("Hủy", null)
-                    .setPositiveButton("Lưu", (dialog, which) -> AuthRepository.get(ProgressRankingActivity.this)
-                        .updatePublicName(name.getText().toString().trim(), new AuthRepository.Result<JsonObject>() {
-                            @Override public void success(JsonObject response) {
-                                Toast.makeText(ProgressRankingActivity.this, "Đã lưu tên hiển thị.", Toast.LENGTH_SHORT).show();
-                                updateRanking();
-                            }
-                            @Override public void failure(String code, String message) {
-                                Toast.makeText(ProgressRankingActivity.this, message, Toast.LENGTH_LONG).show();
-                            }
-                        })).show();
-            }
-            @Override public void failure(String code, String message) {
-                Toast.makeText(ProgressRankingActivity.this, message, Toast.LENGTH_LONG).show();
-            }
-        });
     }
 
     private void reportPublicName(String profileId) {
@@ -524,10 +582,10 @@ public class ProgressRankingActivity extends UserSessionActivity {
         }
     }
 
-    @Override public void onBackPressed() {
+    private void navigateBack() {
         if (screen == 3) show(2);
-        else if (screen == SCREEN_HISTORY && backToProfile) super.onBackPressed();
+        else if (screen == SCREEN_HISTORY && backToProfile) finish();
         else if (screen == 1 || screen == 2) show(SCREEN_PROGRESS);
-        else super.onBackPressed();
+        else finish();
     }
 }

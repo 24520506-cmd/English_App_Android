@@ -20,13 +20,19 @@ public interface HomeApi {
     @GET("me/catalog") Call<com.google.gson.JsonElement> catalog(
             @Header("Authorization") String bearer,
             @Query("band") String band,
-            @Query("topic") String topic);
+            @Query("topic") String topic,
+            @Query("page") int page,
+            @Query("size") int size);
     @GET("lessons/{content_id}") Call<com.google.gson.JsonObject> lesson(
             @Header("Authorization") String bearer,
             @Path("content_id") String contentId);
     @GET("lessons/{content_id}/audio") Call<ResponseBody> lessonAudio(
             @Header("Authorization") String bearer,
             @Path("content_id") String contentId);
+    @GET("lessons/{content_id}/audio-assets/{asset_id}") Call<ResponseBody> lessonAudioAsset(
+            @Header("Authorization") String bearer,
+            @Path("content_id") String contentId, @Path("asset_id") String assetId,
+            @Query("attempt_id") String attemptId);
 
     final class LessonSummary {
         public String content_id, lesson_id, title, band, band_id, topic, topic_id, status, learner_status;

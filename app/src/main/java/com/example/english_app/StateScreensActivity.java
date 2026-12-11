@@ -7,18 +7,21 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
 import com.example.english_app.api.AuthApi;
 import com.example.english_app.api.AuthRepository;
 import com.example.english_app.api.UserApi;
 import java.util.ArrayList;
 
 /** The supplied UI states. Call open() only when the corresponding state actually occurs. */
-public class StateScreensActivity extends Activity {
+public class StateScreensActivity extends ComponentActivity {
     public static final String EXTRA_SCREEN = "screen";
     public static final String EXTRA_MESSAGE = "message";
     public static final String EXTRA_USERNAME = "auth_username";
@@ -63,6 +66,9 @@ public class StateScreensActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { goBack(); }
+        });
         getWindow().setStatusBarColor(getColor(R.color.st_bg));
         getWindow().setNavigationBarColor(getColor(R.color.st_bg));
         screen = getIntent().getStringExtra(EXTRA_SCREEN);
@@ -98,6 +104,10 @@ public class StateScreensActivity extends Activity {
         }
         screen = name;
         setContentView(layout);
+        ViewGroup activityContent = findViewById(android.R.id.content);
+        if (activityContent != null && activityContent.getChildCount() > 0) {
+            SystemBarInsets.apply(activityContent.getChildAt(0));
+        }
         if ("auth_invalid".equals(name) && authUsername != null) {
             EditText username = findViewById(R.id.field0);
             if (username != null) username.setText(authUsername);
@@ -132,10 +142,6 @@ public class StateScreensActivity extends Activity {
     }
 
     private void onAction(String action) {
-        if (screen.startsWith("admin_")) {
-            onAdminAction(action);
-            return;
-        }
         switch (action) {
             case "retry":
                 if ("auth_invalid".equals(screen)) attemptLogin();
@@ -247,43 +253,6 @@ public class StateScreensActivity extends Activity {
             default:
                 Toast.makeText(this, "Thao tác chưa được hỗ trợ", Toast.LENGTH_SHORT).show();
         }
-    }
-
-    private void onAdminAction(String action) {
-        switch (action) {
-            case "topics": navigateTo("admin_topic_edit"); break;
-            case "lessons": navigateTo("admin_lesson_list"); break;
-            case "moderation": navigateTo("admin_audit"); break;
-            case "name_reports": navigateTo("admin_name_reports"); break;
-            case "new_lesson":
-            case "edit_lesson": navigateTo("admin_vocab_edit"); break;
-            case "save_vocab":
-                previewNext("admin_listening_edit"); break;
-            case "save_listening":
-                previewNext("admin_writing_edit"); break;
-            case "save_writing":
-                previewNext("admin_audio_tts"); break;
-            case "approve_audio":
-                previewNext("admin_preview"); break;
-            case "check_publish": navigateTo("admin_publish_check"); break;
-            case "hide_lesson": navigateTo("admin_hide_confirm"); break;
-            case "revoke_version": navigateTo("admin_revoke"); break;
-            case "cancel": goBack(); break;
-            case "save_topic":
-            case "resolve_report":
-            case "publish":
-            case "confirm_hide":
-            case "confirm_revoke":
-                Toast.makeText(this, "Bản mẫu: chưa kết nối API quản trị", Toast.LENGTH_LONG).show();
-                break;
-            default:
-                Toast.makeText(this, "Thao tác quản trị chưa được hỗ trợ", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void previewNext(String next) {
-        Toast.makeText(this, "Xem tiếp bản mẫu; dữ liệu chưa được lưu", Toast.LENGTH_LONG).show();
-        navigateTo(next);
     }
 
     private void navigateTo(String next) {
@@ -417,10 +386,6 @@ public class StateScreensActivity extends Activity {
         }
     }
 
-    @Override public void onBackPressed() {
-        goBack();
-    }
-
     private float dp(float value) {
         return value * getResources().getDisplayMetrics().density;
     }
@@ -466,21 +431,6 @@ public class StateScreensActivity extends Activity {
             case "writing_revision_success": return R.layout.state_writing_revision_success;
             case "writing_save_failed": return R.layout.state_writing_save_failed;
             case "writing_validation": return R.layout.state_writing_validation;
-            case "admin_audio_tts": return R.layout.state_admin_audio_tts;
-            case "admin_audit": return R.layout.state_admin_audit;
-            case "admin_dashboard": return R.layout.state_admin_dashboard;
-            case "admin_hide_confirm": return R.layout.state_admin_hide_confirm;
-            case "admin_lesson_list": return R.layout.state_admin_lesson_list;
-            case "admin_listening_edit": return R.layout.state_admin_listening_edit;
-            case "admin_name_reports": return R.layout.state_admin_name_reports;
-            case "admin_preview": return R.layout.state_admin_preview;
-            case "admin_publish_check": return R.layout.state_admin_publish_check;
-            case "admin_publish_error": return R.layout.state_admin_publish_error;
-            case "admin_published": return R.layout.state_admin_published;
-            case "admin_revoke": return R.layout.state_admin_revoke;
-            case "admin_topic_edit": return R.layout.state_admin_topic_edit;
-            case "admin_vocab_edit": return R.layout.state_admin_vocab_edit;
-            case "admin_writing_edit": return R.layout.state_admin_writing_edit;
             case "notification_denied": return R.layout.state_notification_denied;
             case "preferences_saved": return R.layout.state_preferences_saved;
             case "profile_logout_confirm": return R.layout.state_profile_logout_confirm;

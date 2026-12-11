@@ -1,17 +1,12 @@
-# User REST API contract — draft for backend and native Android client
+# User REST API contract
 
-**Version:** 0.1  
-**Date:** 2026-10-25  
-**Owner:** Product/Engineering  
-**Status:** Draft contract; backend owner supplied a VM smoke-test checklist on 2026-11-06; Android source integration is in progress and not yet runtime-verified
+**Updated:** 2026-12-09. **Owner:** Product/Engineering.
+
+**Scope:** Learner Android and backend. Admin uses a separate web app. Phone OTP is out of scope.
 
 ## 1. Purpose and authority
 
-The goal is to let the Java Android app authenticate a learner, restore the same session after process death, and manage that learner's account without relying on prototype navigation. Success means the backend and Retrofit client implement the same requests, responses, error states, and session rules, then pass `AC-USR-01`–`AC-USR-27` in [product-spec.md](product-spec.md). Backend owner reports registration/login, User/session/preferences routes, lesson list/detail/WAV, Flyway V13, and 12 lesson/audio rows smoke-tested on the VM. Recovery/contact/Google routes exist but their mail/SMS/OAuth providers are not configured. The Android source now calls the available learner routes; it still needs a Genymotion-reachable base URL for runtime verification.
-
-The product spec is authoritative for business behavior. Paths, field names, status codes, and JSON examples in this document are **proposed interface choices** because no backend implementation or existing endpoint contract is present in this workspace. If a proposed interface conflicts with a product rule, the product rule wins. This contract covers `USR`, `ACC`, `AUTH`, `SES`, `VER`, and `REC`; onboarding preferences and public ranking names have their own API domain.
-
-The current app is native Android Java with XML layouts. `LoginActivity` currently navigates to Home without a request, and `RegisterActivity` navigates to onboarding without saving an account. Those are UI placeholders, not API behavior.
+See the [product specification](product-spec.md) and [QA checklist](learner-api-checklist-2026-12-07.md) for tested behavior and remaining gaps. Gmail OTP verification and password recovery have been exercised on Android. Google linking and completing a contact change have yet to pass live end-to-end.
 
 ## 2. Common HTTP conventions
 
@@ -40,13 +35,12 @@ The `Idempotency-Key` retention period is an interface proposal, not a business 
   "profile": { "display_name": "Minh" },
   "contacts": {
     "email": { "masked_value": "m***@gmail.com", "verified_at": null },
-    "phone": null,
     "pending_change": null
   }
 }
 ```
 
-`user_id` is stable across sessions and contact changes. `role` is `learner` or `admin`; registration can create only `learner`. `contacts.email` and `.phone` are `null` if never saved; otherwise they expose a masked value and a nullable verification timestamp. A pending contact is shown separately and never replaces the current contact until confirmed. The public ranking name is not `profile.display_name`.
+`user_id` is stable across sessions and contact changes. `role` is `learner` or `admin`; registration can create only `learner`. `contacts.email` is `null` if never saved; otherwise it exposes a masked value and a nullable verification timestamp. A pending contact is shown separately and never replaces the current contact until confirmed. Ranking displays the registration username, with an alias when hidden by an admin. Profile display name is separate.
 
 ```json
 {
@@ -126,18 +120,17 @@ All paths below are relative to `/api/v1`. `public` means no bearer token; it do
 | API-U09 | `GET /me/sessions` | Self | `200` sessions | List live sessions; `USR-09`, `SES-01`–`SES-03`. |
 | API-U10 | `DELETE /me/sessions/{session_id}` | Self | `204` | Revoke owned session; `USR-10`, `SES-03`–`SES-04`. |
 | API-U11 | `POST /me/sessions/revoke-all` | Self | `204` | Atomically revoke all sessions; `USR-11`, `SES-05`. |
-| API-U12 | `POST /auth/password-reset/challenges` | Public | `202` generic result | Send Gmail email OTP or phone SMS through eSMS; `USR-04`, `REC-01`–`REC-03`. |
+| API-U12 | `POST /auth/password-reset/challenges` | Public | `202` generic result | Send Gmail email OTP; `USR-04`, `REC-01`–`REC-03`. |
 | API-U13 | `POST /auth/password-reset/challenges/{challenge_id}/resend` | Public | `202` generic result | Resend under shared channel/account/contact limits; `REC-03`, `REC-06`. |
 | API-U14 | `POST /auth/password-reset/challenges/{challenge_id}/verify` | Public | `200` reset grant | Consume OTP, grant 5 minute one time reset right; `REC-04`. |
 | API-U15 | `POST /auth/password-reset/complete` | Reset grant | `204` | Set password and atomically revoke all sessions and recovery challenges; `REC-05`. |
-| API-U16 | `POST /me/phone-verifications` | Self | `202` challenge | Send SMS OTP through eSMS to current saved phone; `USR-14`, `VER-04`–`VER-05`, `VER-07`. |
-| API-U17 | `POST /me/phone-verifications/{challenge_id}/resend` | Self | `202` challenge | Resend phone verification OTP; `VER-05`. |
-| API-U18 | `POST /me/phone-verifications/{challenge_id}/verify` | Self | `200` account | Consume OTP and set `phone_verified_at`; `USR-15`, `VER-06`. |
-| API-U19 | `POST /me/contact-changes` | Self + current password | `202` pending change | Start verified replacement of email/phone; `USR-16`, `VER-01`, `VER-08`. |
-| API-U20 | `POST /me/contact-changes/{change_id}/verify` | Self | `200` account | Verify new contact, replace current contact, revoke all sessions; `VER-08`. |
-| API-U21 | `POST /me/google-link/start` | Self + current password | `200` authorization URL | Start Google link with backend state/nonce/PKCE; `USR-13`, `VER-01`–`VER-03`. |
-| API-U22 | `GET /auth/google-link/callback` | Google redirect | Redirect result | Backend exchanges code, verifies ID token, links Google `sub` only to initiating account; `VER-01`–`VER-03`, `VER-10`. |
-| API-U23 | `POST /auth/activity` | Self | `204` | Signal an active foreground interaction, at most once per minute while reading/typing without another request; `SES-09`–`SES-10`. |
+| API-E01 | `POST /me/contacts/email-verifications` | Self | Challenge | Send an OTP to the saved Gmail address. |
+| API-E02 | `POST /me/contacts/email-verifications/{challengeId}/resend` | Self | Challenge | Resend subject to verification limits. |
+| API-E03 | `POST /me/contacts/email-verifications/{challengeId}/verify` | Self | Verification result | Consume `code` and mark the saved Gmail verified. |
+| API-U19 | `POST /me/contacts/changes` | Self + current password | `202` pending change | Create a pending Gmail change; `USR-16`, `VER-01`, `VER-08`. |
+| API-U20 | `POST /me/contacts/changes/{changeId}/verify` | Self, initiating session + OTP | `200` verified | Complete Gmail change and revoke sessions. |
+| API-U21 / API-U22 | Google Link routes removed | — | — | Legacy Google identity rows are cleaned up on account deletion. |
+| API-U23 | `POST /me/activity` | Self | `204` | Signal an active foreground interaction, at most once per minute while reading/typing without another request; `SES-09`–`SES-10`. |
 | API-T01 | `GET /topics` | Public | `200` `{ "topics": [{ "id", "label", "sort_order" }] }` | Return onboarding topics ordered by `sort_order`; the IDs are the values accepted in `PUT /me/preferences.topic_ids`. |
 | API-T02 | `GET /bands` | Public | `200` `{ "bands": [{ "id", "label", "sort_order" }] }` | Return selectable bands ordered by `sort_order`; `PUT /me/preferences.band` receives the selected band `id`. |
 
@@ -153,12 +146,11 @@ There is no public admin registration endpoint. Admin creation/lock/unlock is an
 {
   "username": "minh_learner",
   "password": "<user-entered password>",
-  "email": null,
-  "phone": null
+  "email": null
 }
 ```
 
-The backend normalizes and validates identifiers, checks uniqueness, creates a stable `user_id` and learner profile, and returns the account representation. Contact fields are optional; if supplied they start unverified. Registration does **not** create a session in this draft; the learner then logs in before onboarding data is saved under `user_id`. The existing Register screen's immediate jump to onboarding is a prototype behavior to replace.
+The backend validates the username, creates a stable user ID and returns the learner account. Gmail is optional and starts unverified. Android calls login before onboarding.
 
 `POST /auth/login` request:
 
@@ -183,7 +175,7 @@ It returns a new access token and **new refresh token** for the same session, in
 
 ### 6.2 Profile, sessions, and password change (`API-U06`–`API-U11`)
 
-`PATCH /me` accepts only non-contact profile fields, initially `display_name`. The final set and validation policy are an open decision in §8. Email/phone or `verified_at` sent here receives `400 VALIDATION_ERROR`; contact changes use `API-U19`/`API-U20`. `POST /me/password-change` accepts `{ "current_password": "...", "new_password": "..." }`. A successful change invalidates even the current session, so the Android app clears tokens and returns to login.
+`PATCH /me` accepts only non-contact profile fields, initially `display_name`. The final set and validation policy are an open decision in §8. Email or `verified_at` cannot be edited here. Gmail changes use API-U19 followed by API-U21 and API-U22. `POST /me/password-change` accepts `{ "current_password": "...", "new_password": "..." }`. A successful change invalidates even the current session, so the Android app clears tokens and returns to login.
 
 `GET /me/sessions` returns `{ "sessions": [<§3.1 session>] }`. `DELETE /me/sessions/{session_id}` returns `404 NOT_FOUND` for an unowned/nonvisible ID. If the chosen ID is the current session, the app clears its tokens after success. `POST /me/sessions/revoke-all` must be atomic against a simultaneous refresh and ends the current session as well.
 
@@ -199,19 +191,25 @@ Start request:
 }
 ```
 
-The recovery channel sends Gmail email OTP or phone SMS through eSMS, never Google login. The exact accepted `channel` enum is not described in the live OpenAPI schema and must be confirmed against backend code or a request example. The user enters the actual email/phone. When more than one account could match a contact, `login_identifier` disambiguates it. The server uses only a **current saved** contact, even if unverified, and responds generically before verification: `{ "message": "Nếu thông tin phù hợp, mã khôi phục sẽ được gửi qua kênh đã chọn", "challenge_id": "opaque-handle" }`. The server issues an indistinguishable opaque handle for unmatched requests too; it cannot be used to obtain a valid OTP or reset grant. No recovery channel exists for an account with no saved contact.
+The recovery channel is `gmail`. Use the username and current saved Gmail, even if Gmail has yet to be verified. The start endpoint returns a generic message and challenge ID for matched and unmatched requests. A pending replacement Gmail cannot receive a password reset OTP.
 
-Verify request is `{ "otp": "123456" }`. A successful `API-U14` response is `{ "reset_grant": "opaque-one-time-grant", "expires_at": "2026-10-25T12:05:00Z" }`. The grant is held only in memory and can call **only** `API-U15`; it cannot authorize `/me` or learning APIs. Complete request is `{ "reset_grant": "...", "new_password": "..." }`. Completion consumes the grant, changes the password, invalidates all recovery challenges from both channels, and revokes all sessions in one transaction. The app then asks for login; it does not log in automatically.
+Verify request is `{ "otp": "123456" }`. A successful `API-U14` response is `{ "reset_grant": "opaque-one-time-grant", "expires_at": "2026-10-25T12:05:00Z" }`. The grant is held only in memory and can call **only** `API-U15`; it cannot authorize `/me` or learning APIs. Complete request is `{ "reset_grant": "...", "new_password": "..." }`. Completion consumes the grant, changes the password, invalidates all recovery challenges, and revokes all sessions in one transaction. The app then asks for login; it does not log in automatically.
 
-OTP rules: six digits, five minute life, at most five wrong attempts; resend after at least 60 seconds, no more than five sends per hour aggregated by account and contact across both channels, plus IP limit. Resend replaces the previous OTP and does not reset hourly counters. A fifth wrong attempt invalidates the challenge. The server stores only a secret protected verification value, never the raw OTP in logs or response.
+OTP rules: six digits, five minute life, at most five wrong attempts; resend after at least 60 seconds, no more than five sends per hour aggregated by account and contact, plus IP limit. Resend replaces the previous OTP and does not reset hourly counters. A fifth wrong attempt invalidates the challenge. The server stores only a secret protected verification value, never the raw OTP in logs or response.
 
-### 6.4 Contact and Google verification (`API-U16`–`API-U22`)
+### 6.4 Gmail verification and change
 
-Phone verification is for a saved current phone. The server sends a `phone_verification` OTP through eSMS; only that purpose can set `phone_verified_at`. The request returns `{ "challenge_id": "phv_...", "masked_phone": "*******678", "resend_after_at": "..." }`. Verification consumes the OTP atomically. SMS delivery failure leaves the phone unverified.
+For the current Gmail, API-E01–E03 send an OTP, allow resend and verify it with `{"code":"<otp>"}`. Password recovery uses its own challenge and the field `otp`.
 
-Changing a contact first checks the current password and creates a pending candidate. `API-U19` request is `{ "kind": "email", "new_value": "new@gmail.com", "current_password": "..." }` or the phone equivalent. The backend checks ownership uniqueness at start and completion, sends a purpose bound verification to the **new** contact, and keeps the old contact current until `API-U20` succeeds. The candidate cannot receive password reset OTP. Successful replacement invalidates old-contact recovery/verification requests and all sessions, then requires login. For a Gmail candidate the exact verification mechanism needs confirmation in §8; a saved non-Gmail email cannot be marked verified by Google.
+**Current source contract.** Backend and Android use OTP for Gmail changes. The flow reuses Gmail delivery, OTP generation, expiry, attempt limits and resend throttling. Each code has purpose `contact_change` and is bound to the `change_id`, account, initiating session and candidate Gmail. A code sent for verification or password recovery cannot complete a Gmail change.
 
-Google link starts only after password reauthentication. The backend creates a five minute proof tied to the current session and operation, plus state/nonce/PKCE. After the Google callback it verifies issuer, audience, signature, expiry, nonce, and `email_verified = true`; identity is based on Google `sub`. A Google account already linked elsewhere returns `409 CONTACT_ALREADY_LINKED` without partial linking or showing the other account. Linking Google confirms a Gmail only when it matches the applicable current/pending contact under the approved contact policy. The Android return link is handled only after the session and OAuth state are revalidated, including process death.
+| Endpoint | Behavior |
+|---|---|
+| `POST /me/contacts/changes` | Accept `kind=email`, `new_value` and `current_password`. Return `202` with `change_id`, `masked_value`, `expires_at`, `resend_after_at` and `verification_method=email_otp`. |
+| `POST /me/contacts/changes/{changeId}/resend` | Send a replacement code to the same candidate and invalidate the previous one. Preserve the rate limits and pending-change expiry. Return `202` with the same response fields. |
+| `POST /me/contacts/changes/{changeId}/verify` | Accept `{"code":"<otp>"}`. Recheck contact ownership, replace Gmail and revoke account sessions atomically. Return `200 {"verified":true}`, then Android returns to login. |
+
+The current Gmail remains active for recovery until the change succeeds. Before enabling the Android action, test success, expiry, wrong code, resend invalidation, cross-purpose rejection, duplicate Gmail, one-time completion, session revocation and password recovery through the new Gmail.
 
 ### 6.5 Activity signal (`API-U23`)
 
@@ -219,7 +217,7 @@ The app sends this only while foregrounded and after a new active interaction du
 
 ## 7. Android Retrofit integration boundary
 
-The Java app uses Retrofit through `UserApi` and `AuthRepository`. The repository/UI wire registration, login, refresh, profile/preferences, current-session and session-list reads, password change, logout, session revocation, activity signal, lesson list/detail, and authenticated WAV download. `UserApi` also declares the password reset, email/phone verification, contact change, and Google-link start endpoints; these are not yet called from UI. Live OpenAPI uses `code` for email/phone verification and `otp` for password recovery and contact-change verification. Onboarding topics use `GET /topics`; band selection uses `GET /bands` and sends its `id` in preferences and lesson filters. The live endpoint currently returns six bands; the product spec lists seven including `<5.5`, so that difference remains documented. Mutating requests are not retried after an uncertain network failure; received auth failures may refresh once and retry. Missing/revoked session clears local tokens, while network failure preserves the refresh token.
+Android uses Retrofit for account and learning APIs. Gmail verification and recovery are wired in the UI. The contact-change verify declaration is legacy and the OAuth completion UI is pending. Onboarding reads topics and the six live bands from the API.
 
 This section describes the client boundary; the contract document itself does not provide a deployed endpoint.
 
@@ -231,12 +229,12 @@ This section describes the client boundary; the contract document itself does no
 | DEC-U02 | Open decision | Username/password validation policy, allowed `profile` fields, and exact contact formats are not specified. | Agree rules before coding validation or FE error text. |
 | DEC-U03 | Open decision | Registration currently proposes **no automatic login**. | Confirm whether registration should instead establish a session; either choice must preserve `SES-01` and authenticated onboarding. |
 | DEC-U04 | Open decision | Native Android secure refresh-token storage choice and backup exclusion implementation. | Choose and test against `SES-13`–`SES-15`; Expo SecureStore wording in the spec is stale for this Java app. |
-| DEC-U05 | Open decision | Email verification for non-Gmail addresses and exact Gmail candidate-change sequence. | Specify before implementing `API-U19`/`API-U20`; never equate saved email with verified ownership. |
-| DEC-U06 | Partly decided | Google callback must match `GOOGLE_CALLBACK_URI` and the URI registered with Google; app return uses `GOOGLE_MOBILE_RETURN_URI`. VPS OAuth/Gmail/eSMS credentials are unverified. | Confirm VPS configuration before claiming provider flows work end-to-end. |
+| DEC-U05 | Implemented locally | Use a separate OTP purpose for Gmail changes, with shared Gmail delivery and resend logic. | Keep the current address until proof succeeds; see §6.4. |
+| DEC-U06 | Decided | Gmail change uses OTP. Google Link routes were removed. | Verify SMTP delivery end-to-end on the deployed environment. |
 | DEC-U07 | Open decision | Backend retention of idempotency keys and audit events beyond the proposed minimum, plus privacy/retention policy. | Agree operational policy before production. |
 | RISK-U01 | High × High | Refresh race or reuse handling can wrongly sign users out or permit revoked sessions. | Atomic backend token-family updates; client single-flight refresh; test `AC-USR-03`, `AC-USR-11`, `AC-USR-23`, `AC-USR-27`. |
 | RISK-U02 | Medium × High | Login and recovery differences can reveal account existence. | Same login failure code/body behavior and generic preverification recovery result; test `AC-USR-25` and `AC-USR-17`. |
-| RISK-U03 | Medium × High | eSMS, Gmail, or Google OAuth may be unavailable or misconfigured. | Keep contact unverified; test real provider flow before release; test `AC-USR-07`–`AC-USR-10`. |
+| RISK-U03 | Medium × High | SMTP delivery may be delayed or fail. | Keep contact unverified until OTP verification succeeds. |
 
 ## 9. Acceptance map and next implementation slice
 
@@ -245,6 +243,6 @@ This section describes the client boundary; the contract document itself does no
 | Registration/login | `AC-USR-19`, `AC-USR-22`, `AC-USR-25` | Register creates learner only; login returns one live session; identical failure presentation. |
 | Session lifecycle | `AC-USR-01`–`AC-USR-06`, `AC-USR-11`–`AC-USR-15`, `AC-USR-23`, `AC-USR-27` | Restart restores the **same** session; revoke and refresh race cannot restore it. |
 | Profile/contact | `AC-USR-07`–`AC-USR-10`, `AC-USR-20`–`AC-USR-24` | Contact stays pending until verified; another user's contact cannot be claimed. |
-| Recovery | `AC-USR-16`–`AC-USR-18`, `AC-USR-26` | OTP purpose/expiry/attempt limits hold; reset revokes both channels and all sessions. |
+| Recovery | `AC-USR-16`–`AC-USR-18`, `AC-USR-26` | OTP purpose/expiry/attempt limits hold; reset invalidates recovery challenges and revokes all sessions. |
 
-The next verification slice is to point Genymotion at the backend via `apiBaseUrl`, then check registration → login → Home/preferences → lesson list/detail/audio, password change, and session revocation against the deployed API.
+Next verification: exercise contact change with a QA provider, including proof of the new Gmail and session revocation.

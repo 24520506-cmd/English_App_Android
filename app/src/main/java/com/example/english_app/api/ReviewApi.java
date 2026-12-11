@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import okhttp3.ResponseBody;
 import retrofit2.Call;
 import retrofit2.http.Body;
+import retrofit2.http.DELETE;
 import retrofit2.http.GET;
 import retrofit2.http.Header;
 import retrofit2.http.POST;
@@ -31,4 +32,17 @@ public interface ReviewApi {
     @GET("me/review-reminders") Call<JsonObject> reminderPreferences(@Header("Authorization") String bearer);
     @PUT("me/review-reminders") Call<JsonObject> updateReminderPreferences(
             @Header("Authorization") String bearer, @Body JsonObject body);
+    @PUT("me/review-reminders/devices") Call<JsonObject> registerReminderDevice(
+            @Header("Authorization") String bearer, @Body ReminderDeviceRequest request);
+    @DELETE("me/review-reminders/devices/{device_key}") Call<JsonObject> removeReminderDevice(
+            @Header("Authorization") String bearer, @Path("device_key") String deviceKey);
+
+    final class ReminderDeviceRequest {
+        public final String device_key;
+        public final String push_token;
+        public ReminderDeviceRequest(String deviceKey, String pushToken) {
+            this.device_key = deviceKey;
+            this.push_token = pushToken;
+        }
+    }
 }

@@ -24,6 +24,17 @@
                 <TextView android:id="@+id/historyReviewBody" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Đang tải lịch ôn…" android:textSize="13sp" android:textColor="@color/pr_muted" android:layout_marginTop="6dp" android:lineSpacingExtra="3dp" />
             </LinearLayout>
             <Button android:id="@+id/openWriting" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="12dp" android:background="@drawable/pr_button_bg" android:backgroundTint="@null" android:text="Xem phần bài viết →" android:textAllCaps="false" android:textStyle="bold" android:textColor="@color/pr_bg" android:textSize="15sp" />
+            <Button
+                android:id="@+id/resumeHistoryAttempt"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/pr_button_bg"
+                android:backgroundTint="@null"
+                android:text="Tiếp tục học"
+                android:textAllCaps="false"
+                android:textColor="@color/pr_bg"
+                android:visibility="gone" />
         </LinearLayout>
     </ScrollView>
 </FrameLayout>

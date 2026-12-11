@@ -10,8 +10,19 @@ import retrofit2.http.PUT;
 import retrofit2.http.Path;
 import retrofit2.http.Query;
 
-/** Authenticated endpoints for learner lesson attempts and submissions. */
+/** Authenticated endpoints for learner lesson progress, attempts, and submissions. */
 public interface LearningApi {
+    /** Legacy two-stage progress retained by the backend for compatibility. */
+    @GET("me/lessons/{content_id}/progress")
+    Call<JsonObject> lessonProgress(@Header("Authorization") String bearer,
+            @Path("content_id") String contentId);
+
+    /** Updates one of the backend's stage_1/stage_2 compatibility flags. */
+    @PUT("me/lessons/{content_id}/progress/{stage_id}")
+    Call<JsonObject> setLessonStageProgress(@Header("Authorization") String bearer,
+            @Path("content_id") String contentId, @Path("stage_id") String stageId,
+            @Body StageProgressRequest request);
+
     @POST("me/lessons/{content_id}/attempts")
     Call<JsonObject> startAttempt(@Header("Authorization") String bearer,
             @Path("content_id") String contentId, @Body JsonObject body);
@@ -65,4 +76,9 @@ public interface LearningApi {
     @POST("me/learning/attempts/{attempt_id}/writing-feedback/corrections")
     Call<JsonObject> submitWritingCorrection(@Header("Authorization") String bearer,
             @Path("attempt_id") String attemptId, @Body JsonObject body);
+
+    final class StageProgressRequest {
+        public final boolean completed;
+        public StageProgressRequest(boolean completed) { this.completed = completed; }
+    }
 }

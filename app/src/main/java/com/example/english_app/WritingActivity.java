@@ -11,6 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.example.english_app.api.AuthRepository;
+import com.example.english_app.api.LearningDraftStore;
 import com.example.english_app.api.LearningAttemptStore;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -25,6 +26,8 @@ public class WritingActivity extends LearningBaseActivity {
         String id;
         EditText field;
         Runnable pendingSave;
+        boolean saveInFlight;
+        String queuedValue;
     }
 
     private final List<PromptInput> prompts = new ArrayList<>();
@@ -34,6 +37,7 @@ public class WritingActivity extends LearningBaseActivity {
     private TextView warning;
     private TextView submit;
     private boolean submitting;
+    private boolean restoringSnapshot;
     private JsonArray submissionAnswers;
 
     @Override protected int layout() { return R.layout.activity_writing; }
@@ -88,7 +92,7 @@ public class WritingActivity extends LearningBaseActivity {
             TextView title = new TextView(this);
             String target = text(prompt, "target_item_id");
             title.setText("Tình huống " + (i + 1) + (target.isEmpty() ? "" : " · " + target));
-            title.setTextColor(0xfff4f6ff); title.setTextSize(15); title.setTypeface(null, 1); card.addView(title);
+            title.setTextColor(0xfff4f6ff); title.setTextSize(15); title.setTypeface(null, android.graphics.Typeface.BOLD); card.addView(title);
             TextView body = new TextView(this);
             String context = text(prompt, "context"), instruction = text(prompt, "instruction");
             body.setText((context.isEmpty() ? "" : context + "\n") + instruction);
@@ -101,8 +105,11 @@ public class WritingActivity extends LearningBaseActivity {
             field.addTextChangedListener(new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    if (restoringSnapshot) return;
                     if (input.pendingSave != null) handler.removeCallbacks(input.pendingSave);
-                    input.pendingSave = () -> saveDraft(input, s.toString());
+                    String value = s.toString();
+                    new LearningDraftStore(WritingActivity.this).save(attemptId, "writing", input.id, value);
+                    input.pendingSave = () -> saveDraft(input, value);
                     handler.postDelayed(input.pendingSave, 700L);
                 }
                 @Override public void afterTextChanged(Editable s) { }
@@ -111,28 +118,81 @@ public class WritingActivity extends LearningBaseActivity {
     }
 
     private void loadAttemptSnapshot() {
+        restoreLocalDrafts();
         AuthRepository.get(this).learningAttempt(contentId, attemptId,
             new AuthRepository.Result<JsonObject>() {
                 @Override public void success(JsonObject response) {
+                    restoringSnapshot = true;
                     JsonElement values = response.get("writing_drafts");
-                    if (values == null || !values.isJsonArray()) return;
-                    for (JsonElement element : values.getAsJsonArray()) {
-                        JsonObject draft = object(element); String id = text(draft, "item_id");
-                        String text = text(object(draft.get("answer")), "text");
-                        for (PromptInput input : prompts) if (input.id.equals(id)) input.field.setText(text);
+                    if (values != null && values.isJsonArray()) {
+                        for (JsonElement element : values.getAsJsonArray()) {
+                            JsonObject draft = object(element); String id = text(draft, "item_id");
+                            String text = text(object(draft.get("answer")), "text");
+                            for (PromptInput input : prompts) if (input.id.equals(id)) input.field.setText(text);
+                        }
                     }
+                    restoreLocalDrafts();
+                    restoringSnapshot = false;
+                    syncLocalDrafts();
                 }
-                @Override public void failure(String code, String message) { warning.setText(message); }
+                @Override public void failure(String code, String message) {
+                    syncLocalDrafts();
+                    if (!isFinishing()) warning.setText("Đang khôi phục bản nháp trên thiết bị.");
+                }
             });
+    }
+
+    private void restoreLocalDrafts() {
+        boolean wasRestoring = restoringSnapshot;
+        restoringSnapshot = true;
+        LearningDraftStore localDrafts = new LearningDraftStore(this);
+        for (PromptInput input : prompts) {
+            String local = localDrafts.read(attemptId, "writing", input.id);
+            if (local != null) input.field.setText(local);
+        }
+        restoringSnapshot = wasRestoring;
+    }
+
+    private void scheduleDraftSave(PromptInput input, String value) {
+        if (input.pendingSave != null) handler.removeCallbacks(input.pendingSave);
+        input.pendingSave = () -> saveDraft(input, value);
+        handler.postDelayed(input.pendingSave, 700L);
+    }
+
+    private void syncLocalDrafts() {
+        LearningDraftStore localDrafts = new LearningDraftStore(this);
+        for (PromptInput input : prompts) {
+            String local = localDrafts.read(attemptId, "writing", input.id);
+            if (local != null) scheduleDraftSave(input, local);
+        }
     }
 
     private void saveDraft(PromptInput prompt, String value) {
         if (contentId == null || attemptId == null || isFinishing()) return;
+        if (prompt.saveInFlight) { prompt.queuedValue = value; return; }
+        prompt.saveInFlight = true;
         AuthRepository.get(this).saveWritingDraft(contentId, attemptId, prompt.id, value,
             new AuthRepository.Result<JsonObject>() {
-                @Override public void success(JsonObject response) { warning.setText("Đã lưu bản nháp."); }
-                @Override public void failure(String code, String message) { warning.setText(message); }
+                @Override public void success(JsonObject response) {
+                    new LearningDraftStore(WritingActivity.this).clearIfMatches(attemptId, "writing", prompt.id, value);
+                    finishDraftSave(prompt, value, true);
+                }
+                @Override public void failure(String code, String message) {
+                    finishDraftSave(prompt, value, false);
+                }
             });
+    }
+
+    private void finishDraftSave(PromptInput prompt, String sentValue, boolean success) {
+        prompt.saveInFlight = false;
+        if (isFinishing()) return;
+        String latest = new LearningDraftStore(this).read(attemptId, "writing", prompt.id);
+        String queued = prompt.queuedValue;
+        prompt.queuedValue = null;
+        if (queued != null && !queued.equals(sentValue)) saveDraft(prompt, queued);
+        else if (!success) warning.setText("Đang giữ bản nháp trên thiết bị để đồng bộ lại.");
+        else if (latest == null) warning.setText("Đã đồng bộ bản nháp.");
+        else if (!latest.equals(sentValue)) saveDraft(prompt, latest);
     }
 
     private void saveDraftsThenSubmit(int index) {
@@ -169,6 +229,7 @@ public class WritingActivity extends LearningBaseActivity {
             new AuthRepository.Result<JsonObject>() {
                 @Override public void success(JsonObject response) {
                     store.clearSubmissionKey(attemptId, "writing");
+                    new LearningDraftStore(WritingActivity.this).clearKind(attemptId, "writing");
                     android.content.Intent intent = flowIntent(LessonCompleteActivity.class);
                     intent.putExtra(LessonCompleteActivity.EXTRA_RESULT_JSON, response.toString());
                     startActivity(intent); finish();

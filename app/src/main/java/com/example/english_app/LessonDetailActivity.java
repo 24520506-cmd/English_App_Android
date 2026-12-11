@@ -5,7 +5,6 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
 import com.example.english_app.api.AuthRepository;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.io.File;
@@ -20,6 +19,7 @@ public class LessonDetailActivity extends UserSessionActivity {
     private MediaPlayer player;
     private TextView audioStatus;
     private JsonObject lessonPayload;
+    private String audioAssetId;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -28,7 +28,7 @@ public class LessonDetailActivity extends UserSessionActivity {
         topicId = getIntent().getStringExtra(LearningProgress.EXTRA_TOPIC_ID);
         audioStatus = findViewById(R.id.lessonAudioStatus);
         View play = findViewById(R.id.btnPlayAudio);
-        play.setVisibility(getIntent().getBooleanExtra(EXTRA_HAS_AUDIO, true) ? View.VISIBLE : View.GONE);
+        play.setVisibility(View.GONE);
         findViewById(R.id.lessonBack).setOnClickListener(v -> finish());
         View start = findViewById(R.id.startLesson);
         start.setEnabled(false);
@@ -54,22 +54,23 @@ public class LessonDetailActivity extends UserSessionActivity {
                     ((TextView) findViewById(R.id.lessonTitle)).setText(
                         title == null ? "Bài học" : title);
                     ((TextView) findViewById(R.id.lessonBadge)).setText(
-                        (band == null ? "Bài học" : "Band " + band)
+                        (band == null ? "Bài học" : "IELTS Band " + band)
                             + (topic == null ? "" : " · " + topic));
-                    String objective = text(lesson, "objective");
+                    String description = text(lesson, "description", "objective");
                     String cefr = text(lesson, "cefr_reference");
-                    StringBuilder metadata = new StringBuilder();
-                    if (objective != null) metadata.append(objective);
-                    if (cefr != null) {
-                        if (metadata.length() > 0) metadata.append("\n");
-                        metadata.append("Tham chiếu CEFR: ").append(cefr);
-                    }
-                    ((TextView) findViewById(R.id.lessonMeta)).setText(metadata);
-                    ((TextView) findViewById(R.id.lessonContent)).setText(formatLesson(lesson));
+                    ((TextView) findViewById(R.id.lessonMeta)).setText(
+                        cefr == null ? "Tham chiếu theo thang IELTS." : "CEFR tương đương: " + cefr);
+                    ((TextView) findViewById(R.id.lessonContent)).setText(description == null
+                        ? "Mở bài học để xem từ vựng, luyện nghe và luyện viết." : description);
                     findViewById(R.id.startLesson).setEnabled(true);
-                    if (lesson.has("has_audio") && !lesson.get("has_audio").getAsBoolean()) {
-                        findViewById(R.id.btnPlayAudio).setVisibility(View.GONE);
-                    }
+                    JsonElement listeningValue = lesson.get("listening");
+                    JsonObject listening = listeningValue != null && listeningValue.isJsonObject()
+                        ? listeningValue.getAsJsonObject() : new JsonObject();
+                    audioAssetId = text(listening, "audio_asset_id");
+                    boolean hasAudio = audioAssetId != null || (lesson.has("has_audio")
+                        && !lesson.get("has_audio").isJsonNull() && lesson.get("has_audio").getAsBoolean());
+                    findViewById(R.id.btnPlayAudio).setVisibility(hasAudio ? View.VISIBLE : View.GONE);
+                    if (!hasAudio) audioStatus.setText("Bài học chưa có audio.");
                 }
                 @Override public void failure(String code, String message) {
                     if (!isFinishing()) ((TextView) findViewById(R.id.lessonContent)).setText(message);
@@ -91,7 +92,7 @@ public class LessonDetailActivity extends UserSessionActivity {
     private void loadAndPlayAudio() {
         findViewById(R.id.btnPlayAudio).setEnabled(false);
         audioStatus.setText("Đang tải audio WAV…");
-        AuthRepository.get(this).lessonAudio(contentId, new AuthRepository.Result<File>() {
+        AuthRepository.Result<File> callback = new AuthRepository.Result<File>() {
             @Override public void success(File file) {
                 if (isFinishing()) return;
                 try {
@@ -120,7 +121,9 @@ public class LessonDetailActivity extends UserSessionActivity {
                 audioStatus.setText(message);
                 findViewById(R.id.btnPlayAudio).setEnabled(true);
             }
-        });
+        };
+        if (audioAssetId != null) AuthRepository.get(this).lessonAudioAsset(contentId, audioAssetId, callback);
+        else AuthRepository.get(this).lessonAudio(contentId, callback);
     }
 
     private void startAttempt() {
@@ -133,21 +136,25 @@ public class LessonDetailActivity extends UserSessionActivity {
                 @Override public void success(JsonObject attempt) {
                     if (isFinishing()) return;
                     String attemptId = text(attempt, "attempt_id");
+                    String attemptContentId = text(attempt, "content_id");
                     JsonObject snapshot = attempt.has("lesson") && attempt.get("lesson").isJsonObject()
                         ? attempt.getAsJsonObject("lesson") : lessonPayload;
-                    if (attemptId == null) {
+                    if (attemptId == null || attemptContentId == null) {
                         audioStatus.setText("Máy chủ chưa trả mã lượt học. Vui lòng thử lại.");
                         start.setEnabled(true);
                         return;
                     }
                     new com.example.english_app.api.LearningAttemptStore(LessonDetailActivity.this)
-                        .saveAttempt(contentId, attemptId);
+                        .saveAttempt(attemptContentId, attemptId);
                     String step = text(attempt, "current_step");
+                    start.setEnabled(true);
+                    ((TextView) start).setText("Tiếp tục học  →");
+                    audioStatus.setText("Lượt học đã mở. Bạn có thể tiếp tục từ bước hiện tại.");
                     Class<?> target = "listening".equals(step) ? ListeningActivity.class
                         : "writing".equals(step) ? WritingActivity.class
                         : "completed".equals(step) ? LessonCompleteActivity.class : VocabularyActivity.class;
                     android.content.Intent intent = new android.content.Intent(LessonDetailActivity.this, target);
-                    intent.putExtra(EXTRA_CONTENT_ID, contentId);
+                    intent.putExtra(EXTRA_CONTENT_ID, attemptContentId);
                     intent.putExtra(EXTRA_ATTEMPT_ID, attemptId);
                     intent.putExtra(EXTRA_LESSON_JSON, snapshot.toString());
                     if (topicId != null) intent.putExtra(LearningProgress.EXTRA_TOPIC_ID, topicId);
@@ -159,103 +166,6 @@ public class LessonDetailActivity extends UserSessionActivity {
                     start.setEnabled(true);
                 }
             });
-    }
-
-    private String formatLesson(JsonObject lesson) {
-        StringBuilder content = new StringBuilder();
-        JsonElement vocabularyValue = lesson.get("vocabulary");
-        if (vocabularyValue != null && vocabularyValue.isJsonArray()) {
-            JsonArray vocabulary = vocabularyValue.getAsJsonArray();
-            appendSection(content, "TỪ VỰNG · " + vocabulary.size() + " TỪ");
-            for (int i = 0; i < vocabulary.size(); i++) {
-                JsonElement entry = vocabulary.get(i);
-                if (!entry.isJsonObject()) continue;
-                JsonObject word = entry.getAsJsonObject();
-                appendLine(content, (i + 1) + ". " + fallback(text(word, "headword"), "Từ vựng"));
-                appendField(content, "Phiên âm", text(word, "ipa"));
-                appendField(content, "Nghĩa", text(word, "description_vi"));
-                appendField(content, "Giải thích", text(word, "explanation_en"));
-                appendField(content, "Ví dụ", text(word, "example"));
-                appendField(content, "Ngữ cảnh", text(word, "usage_situation"));
-                appendDialogue(content, word.get("dialogue"));
-                content.append('\n');
-            }
-        }
-
-        JsonElement listeningValue = lesson.get("listening");
-        if (listeningValue != null && listeningValue.isJsonObject()) {
-            JsonObject listening = listeningValue.getAsJsonObject();
-            appendSection(content, "LUYỆN NGHE");
-            appendField(content, "Bài nghe", text(listening, "transcript"));
-            JsonElement questionsValue = listening.get("questions");
-            if (questionsValue != null && questionsValue.isJsonArray()) {
-                JsonArray questions = questionsValue.getAsJsonArray();
-                if (!questions.isEmpty()) appendLine(content, "Câu hỏi luyện nghe:");
-                for (int i = 0; i < questions.size(); i++) {
-                    JsonElement item = questions.get(i);
-                    if (!item.isJsonObject()) continue;
-                    JsonObject question = item.getAsJsonObject();
-                    appendLine(content, (i + 1) + ". " + fallback(text(question, "question", "sentence"), "Câu hỏi"));
-                    appendOptions(content, question.get("options"));
-                }
-            }
-        }
-
-        JsonElement writingValue = lesson.get("writing");
-        if (writingValue != null && writingValue.isJsonArray()) {
-            JsonArray writing = writingValue.getAsJsonArray();
-            appendSection(content, "LUYỆN VIẾT · " + writing.size() + " GỢI Ý");
-            for (int i = 0; i < writing.size(); i++) {
-                JsonElement item = writing.get(i);
-                if (!item.isJsonObject()) continue;
-                JsonObject prompt = item.getAsJsonObject();
-                appendLine(content, (i + 1) + ". " + fallback(text(prompt, "instruction"), "Đề bài"));
-                appendField(content, "Tình huống", text(prompt, "context"));
-                appendField(content, "Vai trò", text(prompt, "role"));
-                appendField(content, "Mục tiêu", text(prompt, "communicative_goal"));
-                content.append('\n');
-            }
-        }
-
-        return content.length() == 0 ? "Bài học chưa có nội dung hiển thị." : content.toString().trim();
-    }
-
-    private void appendSection(StringBuilder out, String title) {
-        if (out.length() > 0) out.append("\n\n");
-        out.append(title).append('\n');
-    }
-
-    private void appendLine(StringBuilder out, String value) {
-        if (out.length() > 0 && out.charAt(out.length() - 1) != '\n') out.append('\n');
-        out.append(value).append('\n');
-    }
-
-    private void appendField(StringBuilder out, String label, String value) {
-        if (value != null) appendLine(out, label + ": " + value);
-    }
-
-    private void appendDialogue(StringBuilder out, JsonElement value) {
-        if (value == null || !value.isJsonArray()) return;
-        for (JsonElement line : value.getAsJsonArray()) {
-            if (!line.isJsonObject()) continue;
-            JsonObject turn = line.getAsJsonObject();
-            String speaker = text(turn, "speaker");
-            String words = text(turn, "text");
-            if (words != null) appendLine(out, (speaker == null ? "" : speaker + ": ") + words);
-        }
-    }
-
-    private void appendOptions(StringBuilder out, JsonElement value) {
-        if (value == null || !value.isJsonArray()) return;
-        JsonArray options = value.getAsJsonArray();
-        for (int i = 0; i < options.size(); i++) {
-            JsonElement option = options.get(i);
-            if (option.isJsonPrimitive()) appendLine(out, "   " + (char) ('A' + i) + ". " + option.getAsString());
-        }
-    }
-
-    private String fallback(String value, String defaultValue) {
-        return value == null ? defaultValue : value;
     }
 
     private void releasePlayer() {

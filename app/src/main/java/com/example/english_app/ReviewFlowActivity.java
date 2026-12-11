@@ -1,7 +1,10 @@
 package com.example.english_app;
 
+import android.Manifest;
 import android.media.MediaPlayer;
 import android.os.Bundle;
+import android.os.Build;
+import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
@@ -10,6 +13,7 @@ import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import androidx.activity.OnBackPressedCallback;
 
 import com.example.english_app.api.AuthRepository;
 import com.example.english_app.api.LearningAttemptStore;
@@ -28,6 +32,7 @@ public class ReviewFlowActivity extends UserSessionActivity {
     private static final String STATE_PAGE = "review_page_state";
     private static final String STATE_SOURCE = "review_source_attempt";
     private static final String STATE_ATTEMPT = "review_attempt_id";
+    private static final int REQUEST_REVIEW_NOTIFICATIONS = 7401;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Set<String> seenVocabulary = new HashSet<>();
@@ -50,6 +55,9 @@ public class ReviewFlowActivity extends UserSessionActivity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { navigateBack(); }
+        });
         getWindow().setStatusBarColor(0xff151932);
         getWindow().setNavigationBarColor(0xff151932);
         page = state == null ? 0 : state.getInt(STATE_PAGE, 0);
@@ -74,7 +82,7 @@ public class ReviewFlowActivity extends UserSessionActivity {
         column.removeAllViews();
         TextView back = text("‹  Quay lại", 14, 0xff77e5c2, true);
         back.setPadding(0, dp(8), 0, dp(8));
-        back.setOnClickListener(v -> onBackPressed());
+        back.setOnClickListener(v -> navigateBack());
         column.addView(back);
         if (page == 0) renderMilestones();
         else if (page == 1) renderDetail();
@@ -94,15 +102,19 @@ public class ReviewFlowActivity extends UserSessionActivity {
                 if (isFinishing() || page != 0) return;
                 column.removeView(status);
                 JsonArray items = array(response, "items");
+                ReviewReminderScheduler.schedule(ReviewFlowActivity.this, items);
                 if (items.size() == 0) {
                     addBody("Chưa có mốc ôn. Hoàn thành một bài học để tạo lịch ôn.");
                     return;
                 }
+                int dueCount = 0;
                 for (JsonElement value : items) {
                     if (!value.isJsonObject()) continue;
                     JsonObject item = value.getAsJsonObject();
                     String source = string(item, "source_attempt_id");
                     String state = string(item, "status");
+                    if (!"due_today".equals(state)) continue;
+                    dueCount++;
                     LinearLayout card = card();
                     card.addView(text(string(item, "lesson_title"), 16, 0xfff7f8ff, true));
                     card.addView(text("Mốc D+" + string(item, "milestone_day") + " · "
@@ -115,6 +127,7 @@ public class ReviewFlowActivity extends UserSessionActivity {
                     }
                     column.addView(card);
                 }
+                if (dueCount == 0) addBody("Hôm nay chưa có mốc ôn đến hạn. Mốc sắp tới sẽ được nhắc vào đúng ngày.");
                 TextView history = button("Xem lịch sử ôn");
                 history.setOnClickListener(v -> loadReviewHistory());
                 column.addView(history);
@@ -442,28 +455,51 @@ public class ReviewFlowActivity extends UserSessionActivity {
     }
 
     private void loadReminderPreference() {
-        status = addBody("Đang tải cài đặt nhắc ôn…");
-        AuthRepository.get(this).reviewReminderPreferences(new AuthRepository.Result<JsonObject>() {
-            @Override public void success(JsonObject response) {
-                if (isFinishing() || page != 0) return;
-                boolean enabled = bool(response, "enabled");
-                status.setText("Nhắc ôn qua push đang " + (enabled ? "bật" : "tắt")
-                    + ". Lịch mốc ôn vẫn luôn hiển thị trong ứng dụng.");
-                TextView toggle = button(enabled ? "Tắt nhắc push" : "Bật nhắc push");
-                toggle.setOnClickListener(v -> AuthRepository.get(ReviewFlowActivity.this)
-                    .updateReviewReminderPreference(!enabled, new AuthRepository.Result<JsonObject>() {
-                        @Override public void success(JsonObject result) {
-                            status.setText("Đã lưu lựa chọn nhắc ôn.");
-                            toggle.setText(bool(result, "enabled") ? "Push đã bật" : "Push đã tắt");
-                            toggle.setEnabled(false);
-                        }
-                        @Override public void failure(String code, String message) { status.setText(message); }
-                    }));
-                column.addView(toggle);
-                addBody("Thông báo push chỉ đến thiết bị sau khi thiết bị đăng ký token với máy chủ.");
+        boolean enabled = ReviewReminderScheduler.isEnabled(this);
+        status = addBody(enabled
+            ? "Thông báo ôn tập đang bật. App sẽ nhắc lúc 9:00 vào ngày đến hạn."
+            : "Bật thông báo để nhận nhắc vào ngày mốc ôn đến hạn.");
+        TextView toggle = button(enabled ? "Tắt thông báo ôn tập" : "Bật thông báo ôn tập");
+        toggle.setOnClickListener(v -> {
+            if (ReviewReminderScheduler.isEnabled(ReviewFlowActivity.this)) {
+                ReviewReminderScheduler.setEnabled(ReviewFlowActivity.this, false);
+                status.setText("Đã tắt thông báo ôn tập.");
+                toggle.setText("Bật thông báo ôn tập");
+            } else if (Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, REQUEST_REVIEW_NOTIFICATIONS);
+            } else {
+                enableReviewNotifications(toggle);
             }
-            @Override public void failure(String code, String message) { status.setText(message); }
         });
+        column.addView(toggle);
+    }
+
+    private void enableReviewNotifications(TextView toggle) {
+        ReviewReminderScheduler.setEnabled(this, true);
+        toggle.setText("Tắt thông báo ôn tập");
+        if (status != null) status.setText("Đã bật. App sẽ nhắc lúc 9:00 vào ngày đến hạn.");
+        AuthRepository.get(this).reviewMilestones(new AuthRepository.Result<JsonObject>() {
+            @Override public void success(JsonObject response) {
+                JsonArray items = array(response, "items");
+                ReviewReminderScheduler.schedule(ReviewFlowActivity.this, items);
+            }
+            @Override public void failure(String code, String message) {
+                if (status != null) status.setText("Thông báo đã bật; chưa tải được lịch để đặt nhắc.");
+            }
+        });
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQUEST_REVIEW_NOTIFICATIONS) return;
+        View toggleView = column == null ? null : column.getChildAt(column.getChildCount() - 1);
+        TextView toggle = toggleView instanceof TextView ? (TextView) toggleView : null;
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            if (toggle != null) enableReviewNotifications(toggle);
+        } else if (status != null) {
+            status.setText("Chưa bật được thông báo. Cho phép thông báo cho ứng dụng trong Cài đặt Android để nhận nhắc.");
+        }
     }
 
     private void attachDraftSave(EditText input, String kind, String itemId, String field) {
@@ -526,12 +562,13 @@ public class ReviewFlowActivity extends UserSessionActivity {
     }
     private TextView text(String value, int size, int color, boolean bold) {
         TextView view = new TextView(this); view.setText(value == null ? "" : value);
-        view.setTextSize(size); view.setTextColor(color); if (bold) view.setTypeface(null, 1); return view;
+        view.setTextSize(size); view.setTextColor(color); if (bold) view.setTypeface(null, android.graphics.Typeface.BOLD); return view;
     }
     private TextView button(String value) {
         TextView view = text(value, 15, 0xff171a36, true); view.setGravity(android.view.Gravity.CENTER);
         view.setPadding(dp(12), dp(12), dp(12), dp(12)); view.setBackgroundResource(R.drawable.state_button);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2); params.topMargin = dp(12);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(52)); params.topMargin = dp(12);
+        view.setLayoutParams(params);
         return view;
     }
     private EditText input(String hint) {
@@ -581,11 +618,11 @@ public class ReviewFlowActivity extends UserSessionActivity {
     }
     private int statusColor(String state) { return "due_today".equals(state) ? 0xfff8c957 : 0xff77e5c2; }
 
-    @Override public void onBackPressed() {
+    private void navigateBack() {
         if (page == 6) { showPage(0); return; }
         if (page > 0 && page < 5) showPage(page - 1);
         else if (page == 5) { submissionResult = null; showPage(0); }
-        else super.onBackPressed();
+        else finish();
     }
     @Override protected void onDestroy() {
         handler.removeCallbacksAndMessages(null); stopPlayer(); super.onDestroy();

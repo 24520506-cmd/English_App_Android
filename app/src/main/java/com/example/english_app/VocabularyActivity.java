@@ -57,18 +57,18 @@ public class VocabularyActivity extends UserSessionActivity {
 
         String lessonJson = getIntent().getStringExtra(LessonDetailActivity.EXTRA_LESSON_JSON);
         if (lessonJson != null) {
-            loadApiVocabulary(lessonJson);
             JsonObject lesson = parseLesson(lessonJson);
+            loadApiVocabulary(lesson);
             String lessonTitle = lesson == null ? null : text(lesson, "title");
             if (lessonTitle != null) {
                 ((TextView) findViewById(R.id.vocabHeading)).setText("Từ vựng · " + lessonTitle);
             }
-            if (words.isEmpty()) {
-                WordCard empty = new WordCard();
-                empty.headword = "Bài học chưa có từ vựng";
-                empty.meaning = "Dữ liệu từ vựng chưa được cung cấp cho bài này.";
-                words.add(empty);
-            }
+        }
+        if (words.isEmpty()) {
+            WordCard empty = new WordCard();
+            empty.headword = "Bài học chưa có từ vựng";
+            empty.meaning = "Dữ liệu từ vựng chưa được cung cấp cho bài này.";
+            words.add(empty);
         }
 
         findViewById(R.id.vocabBack).setOnClickListener(v -> finish());
@@ -131,9 +131,8 @@ public class VocabularyActivity extends UserSessionActivity {
             });
     }
 
-    private void loadApiVocabulary(String lessonJson) {
+    private void loadApiVocabulary(JsonObject lesson) {
         try {
-            JsonObject lesson = parseLesson(lessonJson);
             if (lesson == null) return;
             JsonElement vocabulary = lesson.get("vocabulary");
             if (vocabulary == null || !vocabulary.isJsonArray()) return;
@@ -164,13 +163,9 @@ public class VocabularyActivity extends UserSessionActivity {
             return;
         }
         if (contentId == null || attemptId == null) return;
-        Intent listening = new Intent(this, ListeningActivity.class);
-        listening.putExtra(LessonDetailActivity.EXTRA_CONTENT_ID, contentId);
-        listening.putExtra(LessonDetailActivity.EXTRA_ATTEMPT_ID, attemptId);
-        listening.putExtra(LessonDetailActivity.EXTRA_LESSON_JSON,
-            getIntent().getStringExtra(LessonDetailActivity.EXTRA_LESSON_JSON));
-        if (topicId != null) listening.putExtra(LearningProgress.EXTRA_TOPIC_ID, topicId);
-        startActivity(listening);
+        Intent home = new Intent(this, HomeActivity.class);
+        home.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(home);
         finish();
     }
 

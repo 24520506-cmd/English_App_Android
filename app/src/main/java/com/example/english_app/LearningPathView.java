@@ -135,7 +135,9 @@ public class LearningPathView extends View {
                 float dx=ev.getX()-xs[i]*w,dy=ev.getY()-ys[i]*h;
                 if(dx*dx+dy*dy<dp(46)*dp(46)){
                     performClick();
-                    if (!lessonAvailable || (i == 1 && !firstLessonCompleted)) return true;
+                    boolean completed = (i == 0 && firstLessonCompleted)
+                        || (i == 1 && secondLessonCompleted);
+                    if (!lessonAvailable || completed || (i == 1 && !firstLessonCompleted)) return true;
                     if(listener!=null)listener.onLessonClick(i);return true;
                 }
             }

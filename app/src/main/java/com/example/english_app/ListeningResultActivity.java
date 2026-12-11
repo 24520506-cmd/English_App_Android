@@ -3,6 +3,8 @@ package com.example.english_app;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -19,6 +21,7 @@ public class ListeningResultActivity extends LearningBaseActivity {
         renderServerResult();
         findViewById(R.id.next).setOnClickListener(v -> startFlow(WritingActivity.class));
         findViewById(R.id.repeat).setOnClickListener(v -> startFlow(ListeningActivity.class));
+        findViewById(R.id.transcriptToggle).setOnClickListener(v -> toggleTranscript());
     }
 
     private void renderServerResult() {
@@ -36,22 +39,8 @@ public class ListeningResultActivity extends LearningBaseActivity {
             double accuracy = result.has("accuracy") ? result.get("accuracy").getAsDouble() : 0;
             ((TextView) findViewById(R.id.result)).setText(
                 "Bạn trả lời đúng " + correct + "/" + total + " câu · Độ chính xác " + accuracy + "%");
-            StringBuilder details = new StringBuilder();
             JsonElement values = result.get("results");
-            if (values != null && values.isJsonArray()) {
-                int index = 1;
-                for (JsonElement value : values.getAsJsonArray()) {
-                    if (!value.isJsonObject()) continue;
-                    JsonObject row = value.getAsJsonObject();
-                    if (details.length() > 0) details.append("\n\n");
-                    details.append(index++).append(". ")
-                        .append(row.has("correct") && row.get("correct").getAsBoolean() ? "Đúng" : "Chưa đúng")
-                        .append(" · Đáp án: ").append(text(row, "correct_answer"));
-                    String explanation = text(row, "explanation");
-                    if (!explanation.isEmpty()) details.append("\n").append(explanation);
-                }
-            }
-            ((TextView) findViewById(R.id.explainBody)).setText(details.length() == 0 ? "Không có phần giải thích." : details);
+            renderQuestionCards(values);
             String transcript = text(result, "transcript");
             if (transcript.isEmpty()) findViewById(R.id.transcript).setVisibility(View.GONE);
             else ((TextView) findViewById(R.id.transcriptText)).setText(transcript);
@@ -62,6 +51,93 @@ public class ListeningResultActivity extends LearningBaseActivity {
             findViewById(R.id.explain).setVisibility(View.GONE);
             findViewById(R.id.transcript).setVisibility(View.GONE);
         }
+    }
+
+    private void renderQuestionCards(JsonElement values) {
+        LinearLayout list = findViewById(R.id.explainList);
+        list.removeAllViews();
+        if (values == null || !values.isJsonArray()) return;
+        JsonArray rows = values.getAsJsonArray();
+        for (int i = 0; i < rows.size(); i++) {
+            JsonElement value = rows.get(i);
+            if (!value.isJsonObject()) continue;
+            JsonObject row = value.getAsJsonObject();
+            boolean correct = row.has("correct") && row.get("correct").getAsBoolean();
+
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            int padding = dp(14);
+            card.setPadding(padding, padding, padding, padding);
+            card.setBackgroundResource(R.drawable.lv_panel);
+            LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
+            if (list.getChildCount() > 0) cardParams.topMargin = dp(10);
+            list.addView(card, cardParams);
+
+            TextView heading = new TextView(this);
+            heading.setText("CÂU " + (i + 1) + " · " + (correct ? "CHÍNH XÁC" : "CHƯA ĐÚNG"));
+            heading.setTextColor(correct ? 0xff75e5c2 : 0xffffbd72);
+            heading.setTextSize(13);
+            heading.setTypeface(null, android.graphics.Typeface.BOLD);
+            card.addView(heading);
+
+            String prompt = questionPrompt(text(row, "question_id"));
+            if (!prompt.isEmpty()) addResultText(card, prompt, 15, 0xfff4f6ff, true, dp(7));
+            addResultText(card, "Bạn trả lời: " + valueOrFallback(text(row, "answer"), "—"),
+                13, 0xffb8c4e1, false, dp(9));
+            addResultText(card, "Đáp án: " + valueOrFallback(text(row, "correct_answer"), "Chưa có đáp án"),
+                13, 0xfff4f6ff, true, dp(5));
+            String explanation = text(row, "explanation");
+            if (!explanation.isEmpty()) addResultText(card, explanation, 13, 0xffb8c4e1, false, dp(7));
+        }
+    }
+
+    private void addResultText(LinearLayout parent, String value, int size, int color,
+                               boolean bold, int topMargin) {
+        TextView text = new TextView(this);
+        text.setText(value);
+        text.setTextColor(color);
+        text.setTextSize(size);
+        if (bold) text.setTypeface(null, android.graphics.Typeface.BOLD);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = topMargin;
+        parent.addView(text, params);
+    }
+
+    private String questionPrompt(String questionId) {
+        String raw = getIntent().getStringExtra(LessonDetailActivity.EXTRA_LESSON_JSON);
+        if (raw == null || questionId == null) return "";
+        try {
+            JsonObject lesson = JsonParser.parseString(raw).getAsJsonObject();
+            JsonElement listeningValue = lesson.get("listening");
+            if (listeningValue == null || !listeningValue.isJsonObject()) return "";
+            JsonElement questionsValue = listeningValue.getAsJsonObject().get("questions");
+            if (questionsValue == null || !questionsValue.isJsonArray()) return "";
+            for (JsonElement value : questionsValue.getAsJsonArray()) {
+                if (!value.isJsonObject()) continue;
+                JsonObject question = value.getAsJsonObject();
+                if (questionId.equals(text(question, "question_id"))) {
+                    String prompt = text(question, "question");
+                    return prompt.isEmpty() ? text(question, "sentence") : prompt;
+                }
+            }
+        } catch (Exception ignored) { }
+        return "";
+    }
+
+    private void toggleTranscript() {
+        TextView transcript = findViewById(R.id.transcriptText);
+        Button toggle = findViewById(R.id.transcriptToggle);
+        boolean visible = transcript.getVisibility() == View.VISIBLE;
+        transcript.setVisibility(visible ? View.GONE : View.VISIBLE);
+        toggle.setText(visible ? "Xem transcript" : "Ẩn transcript");
+    }
+
+    private String valueOrFallback(String value, String fallback) {
+        return value == null || value.trim().isEmpty() ? fallback : value;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     private void startFlow(Class<?> target) {

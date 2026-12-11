@@ -1,0 +1,393 @@
+=== user ===
+PASS POST users 201 
+Duplicate username
+PASS POST users 400 VALIDATION_ERROR
+PASS POST auth/login 200 
+Wrong and unknown credentials
+PASS POST auth/login 401 INVALID_CREDENTIALS
+PASS POST auth/login 401 INVALID_CREDENTIALS
+Same public error: True
+PASS POST auth/activity 204 
+PASS GET bands 200 
+PASS GET topics 200 
+PASS PUT me/preferences 200 
+PASS GET me/preferences 200 
+Valid prefs persisted: True
+PASS PUT me/preferences 400 VALIDATION_ERROR
+PASS GET me/preferences 200 
+Preferences preserved: True
+PASS PUT me/review-reminders 200 
+PASS GET me/review-reminders 200 
+Reminder enabled: True
+PASS PUT me/review-reminders 200 
+PASS GET me/review-reminders 200 
+Reminder disabled: True
+PASS POST me/password-change 401 INVALID_CREDENTIALS
+PASS GET me 200 
+PASS POST auth/login 200 
+PASS POST me/sessions/revoke-all 204 
+PASS GET me 401 SESSION_REVOKED
+PASS POST auth/refresh 401 SESSION_REVOKED
+PASS GET me 401 SESSION_REVOKED
+PASS POST auth/refresh 401 SESSION_REVOKED
+PASS POST auth/logout 401 SESSION_REVOKED
+=== account ===
+Retrofit routes 60 matched 59 missing [('POST', 'me/contact-changes/{}/verify')]
+PASS GET topics 200 
+topics count 2 ordered True sample keys ['sort_order', 'label', 'id']
+PASS GET bands 200 
+bands count 6 ordered True sample keys ['sort_order', 'label', 'id']
+PASS GET me 401 SESSION_INVALID
+PASS GET me/preferences 401 SESSION_INVALID
+PASS GET me/catalog 401 SESSION_INVALID
+PASS GET lessons 401 SESSION_INVALID
+PASS GET me/reviews 401 SESSION_INVALID
+PASS GET me/progress 401 SESSION_INVALID
+PASS GET auth/session 401 SESSION_INVALID
+PASS POST users 201 
+Dedicated QA account: qa_b7eafee8b6b64c
+PASS POST auth/login 200 
+PASS GET me 200 
+  shape ['user_id', 'username', 'role', 'status', 'profile', 'contacts']
+PASS GET auth/session 200 
+  shape ['user', 'session']
+PASS GET me/sessions 200 
+  shape ['sessions']
+PASS GET me/preferences 200 
+  shape ['band', 'topic_ids']
+PASS GET me/catalog 200 
+  shape ['lessons', 'topics', 'bands', 'preferred_topic_ids', 'filters']
+PASS GET lessons 200 
+  shape ['lessons']
+PASS GET me/progress 200 
+  shape ['started_lessons', 'completed_lessons', 'in_progress_lessons', 'listening', 'writing_versions', 'completed_reviews', 'total_points', 'lesson_points', 'review_points', 'daily_lesson_points', 'daily_lesson_cap', 'daily_cap_resets_at', 'streak_days', 'last_active_date', 'today', 'timezone_id']
+PASS GET me/ranking 200 
+  shape ['period_start', 'timezone_id', 'period_end', 'size', 'items', 'page', 'period']
+PASS GET me/ranking 200 
+  shape ['period_start', 'timezone_id', 'period_end', 'size', 'items', 'page', 'period']
+PASS GET me/ranking 200 
+  shape ['period_start', 'timezone_id', 'period_end', 'size', 'items', 'page', 'period']
+PASS GET me/public-name 200 
+  shape ['public_profile_id', 'public_alias', 'display_name', 'last_name_change_at', 'hidden_by_admin', 'next_change_at']
+PASS GET me/learning/history 200 
+  shape ['size', 'items', 'page', 'total']
+PASS GET me/reviews 200 
+  shape ['items']
+PASS GET me/review-history 200 
+  shape ['size', 'items', 'page', 'total']
+PASS GET me/review-reminders 200 
+  shape ['devices', 'enabled']
+PASS PATCH me 200 
+PASS GET me 200 
+Display name persisted: True
+PASS POST auth/login 200 
+PASS DELETE me/sessions/24b81999-b619-4a2b-ba73-111371b25d9b 204 
+PASS GET me 401 SESSION_REVOKED
+PASS GET me 200 
+PASS POST auth/refresh 200 
+PASS GET me 200 
+PASS POST auth/logout 204 
+PASS GET me 401 SESSION_REVOKED
+PASS POST auth/login 200 
+PASS POST me/password-change 204 
+PASS GET me 401 SESSION_REVOKED
+PASS POST auth/login 401 INVALID_CREDENTIALS
+PASS POST auth/login 200 
+PASS POST auth/logout 204 
+=== learning ===
+HTTP POST users 201  req_e3e4b4adf2ef43debc39f1a6f11f91da
+HTTP POST auth/login 200  req_f9cb5dd3a2434bfdba2209e020028bdf
+HTTP GET lessons 200  req_28b4942d4e364afdba3203dbac667a1e
+HTTP GET me/catalog 200  req_8fde106759e746aab63c057a32d5a138
+CASE CAT-01 PASS published=12
+HTTP GET lessons/c247f25b-1722-39cd-babf-9830f404be40 200  req_7e12613966cd49eeb332e88af9fee47d
+HTTP GET lessons/003e1313-49e4-4f80-a60c-e3460915d17b 404 LESSON_NOT_FOUND req_190347f498c049dc91ccd7bca0607561
+CASE CAT-02 PASS questions=7
+HTTP GET lessons/c247f25b-1722-39cd-babf-9830f404be40/audio 200  req_51aaf1245a6a4ed9aecc2c5504d9c761
+HTTP GET lessons/c247f25b-1722-39cd-babf-9830f404be40/audio-assets/FIN_5_5_6_0_A_LISTEN 200  req_ad130f81f16c4f68bf3639d60afeb6f7
+CASE CAT-03 PASS 
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress 200  req_0dcd8279cff4406fac5702e84b7d4f8f
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress/stage_1 200  req_000ecbe997cc4e7ab908e539ed0d6792
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress 200  req_5e9b4ed672e94a6491f6fe1e4bc2477a
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress/stage_1 200  req_ea6aad873a9c4f58bc5a128e62e8b6e9
+CASE PRG-01 FAIL {'content_id': 'c247f25b-1722-39cd-babf-9830f404be40', 'stages': {'stage_1': True, 'stage_2': False}}
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts 201  req_3d39487c9d9f403bb1dd88ab30981d9d
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts 201  req_9ab74585cdf74b3693b2ff4296304dc0
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023 200  req_0ded91b1525241148541667713948f74
+CASE LES-01 PASS 
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/listening/audio-completions 400 VALIDATION_ERROR req_75cd7a1d50484ced9b7e300cef8d7dfa
+CASE LES-04a PASS 400
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/vocabulary/FIN_5_5_6_0_V01 200  req_6255b0fe82c44e65ba98893b3a202087
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/vocabulary/FIN_5_5_6_0_V02 200  req_d1d06c5867c846d38df1a2bb04a8b837
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/vocabulary/FIN_5_5_6_0_V03 200  req_64866617201543eb8d60ce0a622ac864
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/vocabulary/FIN_5_5_6_0_V04 200  req_bb71aabfdee041c2ba119d47ae9aea89
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/vocabulary/FIN_5_5_6_0_V05 200  req_2ad9360ad0cb43d28d94976245fe2977
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/vocabulary/FIN_5_5_6_0_V06 200  req_70ec4b78374f469b847cf0f225e1a9b5
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/vocabulary/FIN_5_5_6_0_V07 200  req_3dbfa3d9eb6f4eacb9ddefb1a0bc42d0
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/vocabulary/FIN_5_5_6_0_V08 200  req_fca83ee394994742b5e7cb86ac04184b
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023 200  req_5a60a14a6653406cafe537ceae332fb9
+CASE LES-02 PASS 
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/listening/drafts/FIN_5_5_6_0_Q01 200  req_2e329bb615714ffe8428078f096c671d
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/listening/drafts/FIN_5_5_6_0_Q01 200  req_5a000006d86b41e7a5756174811401b0
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023 200  req_8ed8ee679f2a42ab9cb4016428b61bb8
+CASE LES-03 PASS 
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/listening/submissions 400 VALIDATION_ERROR req_0f23cbb34cb0437ab69434a58369243d
+CASE LES-05a PASS 400
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/listening/submissions 200  req_13221112481240768f4ba58f64f22651
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023 200  req_a2011439273d41b5aab23247dbca8c4b
+CASE LES-05b PASS {'audio_completed': False, 'writing_completed': False, 'vocabulary_seen': 8, 'vocabulary_total': 8, 'vocabulary_completed': True, 'listening_completed': True}
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/listening/submissions 200  req_e41adb6f7b33498f8460c2766612d523
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/listening/submissions 409 IDEMPOTENCY_KEY_REUSED req_9bda964cf47c4511b7aae63129c109c8
+CASE LES-05c PASS 
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/listening/audio-completions 200  req_5db5c4607c874ce0928f65d3b54cb071
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023 200  req_b7b4a449144b48ce9012813927709246
+CASE LES-04b PASS 200
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/writing/drafts/FIN_5_5_6_0_W01 200  req_7d93bdfcecff4984ac24486ce85913d4
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023 200  req_a7e174c5e266490284152b627e4a04b9
+CASE LES-06 PASS 
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/writing/submissions 400 VALIDATION_ERROR req_94254a4ced044804bb4632e2b2ad1d9b
+CASE LES-07a PASS 400
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/writing/submissions 200  req_2cd094da21e142659e3094138b3c7453
+CASE LES-07b PASS attempt=74dba0ce-7078-4b12-a9ab-b31d4cd95023 points=32
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/writing/submissions 409 SUBMISSION_ALREADY_COMPLETED req_959877c554c2493b8de4c26ea8e4f32a
+HTTP GET me/learning/history?page=0&size=10 200  req_623563e9d14e474082f5a64ffeab706c
+CASE LES-08 PASS 409
+HTTP GET me/progress 200  req_c10b0deaf23e44d7b371322ada97b444
+CASE PRG-02 PASS 
+HTTP GET me/reviews 200  req_4220d782f38a4dd082426043a93bbae8
+CASE REV-01a PASS [(1, 'upcoming'), (3, 'upcoming'), (7, 'upcoming')]
+HTTP POST me/reviews/74dba0ce-7078-4b12-a9ab-b31d4cd95023 403  req_1aacb04efcd8463bb7ad2d0ce6ae5f87
+CASE REV-01b OBSERVED 403 before due date
+HTTP GET me/review-history?page=0&size=10 200  req_192d788c6e1b4086826b9dab680264c6
+CASE REV-05 PASS items=0
+HTTP GET me/learning/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/writing-feedback 200  req_d97c6b9c45084ae5ac60d348077264c2
+FEEDBACK t0 [('queued', None)]
+HTTP GET me/learning/attempts/74dba0ce-7078-4b12-a9ab-b31d4cd95023/writing-feedback 200  req_237cc2e4216746c7850dc50c011a0793
+CASE LES-08b PASS versions=3
+CASE AI-40 PENDING_OR_FAIL [('queued', None, False, True)]
+HTTP POST auth/logout 204  req_73bacb1de81b4dd98e04231c731c6bcf
+=== stage ===
+HTTP POST users 201  req_3376dd32eb81478ca9873a29c9bd0df3
+HTTP POST auth/login 200  req_8d38880141ac42119045ef648300bf9c
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress 200  req_f97650b5318542448d80f806cb9b2d1c
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress/stage_1 200  req_75228cd66af04151bc969a535019a89a
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress/stage_2 200  req_174da309c4ea413ead990e7eea962ab9
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress 200  req_78a595d33b4e4aa7bb94f3a61bd77a3e
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress/stage_1 200  req_6bdb292a6d1d456ea7191dbd57635039
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress 200  req_d4cacf059af441acabf1bd9814a852c5
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress/qa_invalid_stage 400 VALIDATION_ERROR req_fc8d02ec29484ba99861127d8977fa2e
+CASE PRG-01-RETEST PASS {'stage_1': False, 'stage_2': False} -> {'stage_1': True, 'stage_2': True} -> {'stage_1': False, 'stage_2': True}; invalid=400
+HTTP POST auth/logout 204  req_4a09b1c4325645dfb09ba00aed551b5f
+=== ranking ===
+PASS POST users 201 
+PASS POST auth/login 200 
+PASS GET me/public-name 200 
+QA PLAYER qa_rank_08a34e78bf dfbf6270-562a-4d9d-b547-2ee77c6674bd
+PASS GET lessons/c247f25b-1722-39cd-babf-9830f404be40 200 
+PASS POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts 201 
+PASS PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/03597578-42e6-4989-ba00-a99e363c6742/vocabulary/FIN_5_5_6_0_V01 200 
+PASS PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/03597578-42e6-4989-ba00-a99e363c6742/vocabulary/FIN_5_5_6_0_V02 200 
+PASS PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/03597578-42e6-4989-ba00-a99e363c6742/vocabulary/FIN_5_5_6_0_V03 200 
+PASS PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/03597578-42e6-4989-ba00-a99e363c6742/vocabulary/FIN_5_5_6_0_V04 200 
+PASS PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/03597578-42e6-4989-ba00-a99e363c6742/vocabulary/FIN_5_5_6_0_V05 200 
+PASS PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/03597578-42e6-4989-ba00-a99e363c6742/vocabulary/FIN_5_5_6_0_V06 200 
+PASS PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/03597578-42e6-4989-ba00-a99e363c6742/vocabulary/FIN_5_5_6_0_V07 200 
+PASS PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/03597578-42e6-4989-ba00-a99e363c6742/vocabulary/FIN_5_5_6_0_V08 200 
+PASS POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/03597578-42e6-4989-ba00-a99e363c6742/listening/submissions 200 
+PASS POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/03597578-42e6-4989-ba00-a99e363c6742/writing/submissions 200 
+QA POINTS qa_rank_08a34e78bf {'base_points': 32, 'awarded_points': 32, 'capped_points': 0, 'lesson_already_awarded': False, 'daily_lesson_points': 32, 'daily_cap_resets_at': '2026-12-07T17:00:00Z'}
+PASS POST users 201 
+PASS POST auth/login 200 
+PASS GET me/public-name 200 
+QA PLAYER qa_rank_ee5c7b34c9 be3f7e25-4a18-46d7-96f9-87cd113ec4bb
+PASS GET lessons/c247f25b-1722-39cd-babf-9830f404be40 200 
+PASS POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts 201 
+PASS PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/3645a2b2-dbec-4de3-b6ad-aeaac4daf5cf/vocabulary/FIN_5_5_6_0_V01 200 
+PASS PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/3645a2b2-dbec-4de3-b6ad-aeaac4daf5cf/vocabulary/FIN_5_5_6_0_V02 200 
+PASS PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/3645a2b2-dbec-4de3-b6ad-aeaac4daf5cf/vocabulary/FIN_5_5_6_0_V03 200 
+PASS PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/3645a2b2-dbec-4de3-b6ad-aeaac4daf5cf/vocabulary/FIN_5_5_6_0_V04 200 
+PASS PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/3645a2b2-dbec-4de3-b6ad-aeaac4daf5cf/vocabulary/FIN_5_5_6_0_V05 200 
+PASS PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/3645a2b2-dbec-4de3-b6ad-aeaac4daf5cf/vocabulary/FIN_5_5_6_0_V06 200 
+PASS PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/3645a2b2-dbec-4de3-b6ad-aeaac4daf5cf/vocabulary/FIN_5_5_6_0_V07 200 
+PASS PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/3645a2b2-dbec-4de3-b6ad-aeaac4daf5cf/vocabulary/FIN_5_5_6_0_V08 200 
+PASS POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/3645a2b2-dbec-4de3-b6ad-aeaac4daf5cf/listening/submissions 200 
+PASS POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/3645a2b2-dbec-4de3-b6ad-aeaac4daf5cf/writing/submissions 200 
+QA POINTS qa_rank_ee5c7b34c9 {'base_points': 32, 'awarded_points': 32, 'capped_points': 0, 'lesson_already_awarded': False, 'daily_lesson_points': 32, 'daily_cap_resets_at': '2026-12-07T17:00:00Z'}
+PASS GET me/public-name 200 
+PASS GET me/public-name 200 
+PASS GET me/ranking 200 
+USERNAME_MATCH week False
+RANK week total page 12 QA [{"rank": 2, "public_profile_id": "be3f7e25-4a18-46d7-96f9-87cd113ec4bb", "name": "Learner-42E0017D7B464606", "points": 32, "first_listening_accuracy": 14.29, "is_me": true, "qa": "qa_rank_ee5c7b34c9"}, {"rank": 2, "public_profile_id": "dfbf6270-562a-4d9d-b547-2ee77c6674bd", "name": "Learner-C04A8EDF3A544A93", "points": 32, "first_listening_accuracy": 14.29, "is_me": false, "qa": "qa_rank_08a34e78bf"}]
+PASS GET me/ranking 200 
+USERNAME_MATCH month False
+RANK month total page 17 QA [{"rank": 2, "public_profile_id": "be3f7e25-4a18-46d7-96f9-87cd113ec4bb", "name": "Learner-42E0017D7B464606", "points": 32, "first_listening_accuracy": 14.29, "is_me": true, "qa": "qa_rank_ee5c7b34c9"}, {"rank": 2, "public_profile_id": "dfbf6270-562a-4d9d-b547-2ee77c6674bd", "name": "Learner-C04A8EDF3A544A93", "points": 32, "first_listening_accuracy": 14.29, "is_me": false, "qa": "qa_rank_08a34e78bf"}]
+PASS GET me/ranking 200 
+USERNAME_MATCH all_time False
+RANK all_time total page 17 QA [{"rank": 2, "public_profile_id": "be3f7e25-4a18-46d7-96f9-87cd113ec4bb", "name": "Learner-42E0017D7B464606", "points": 32, "first_listening_accuracy": 14.29, "is_me": true, "qa": "qa_rank_ee5c7b34c9"}, {"rank": 2, "public_profile_id": "dfbf6270-562a-4d9d-b547-2ee77c6674bd", "name": "Learner-C04A8EDF3A544A93", "points": 32, "first_listening_accuracy": 14.29, "is_me": false, "qa": "qa_rank_08a34e78bf"}]
+PASS GET me/ranking 400 VALIDATION_ERROR
+PASS GET me/ranking 400 VALIDATION_ERROR
+PASS GET me/ranking 400 VALIDATION_ERROR
+PASS GET me/ranking 200 
+PAGE 0 actual 0 count 2 rank [1, 2]
+PASS GET me/ranking 200 
+PAGE 1 actual 1 count 2 rank [2, 2]
+PASS POST auth/logout 204 
+PASS POST auth/logout 204 
+=== name-device ===
+HTTP POST users 201  req_05110a2cc842452ab9055dfa611b84cf
+HTTP POST auth/login 200  req_6e6eddec8ce34150970cdc9787b9d933
+HTTP POST users 201  req_ced23377ae1b433496db2a9b7d9b3201
+HTTP POST auth/login 200  req_dcd3015e0a44432b8b7552598b21987e
+TEST arbitrary short name
+HTTP PUT me/public-name 400 VALIDATION_ERROR req_c36063bb990c4a13a7fc72e27c0dbea1
+TEST valid name and readback
+HTTP PUT me/public-name 403  req_8117a48376a14fa0a696b2be7f255183
+HTTP GET me/public-name 200  req_8f123f9c048b4bd9b965c61619758aa7
+Name persisted: False
+TEST invalid reason and accepted report
+HTTP POST me/public-name/reports 400 VALIDATION_ERROR req_5064e70b40434f528cd5e766008f91bc
+HTTP POST me/public-name/reports 200  req_9d2c5c72ac294953a5deff778789f145
+Report status: 200 result: {'report_id': 'de505f5e-1e7a-4510-a5ea-71291f958894', 'created': True, 'status': 'open'}
+TEST duplicate report
+HTTP POST me/public-name/reports 200  req_870f6f73b0f54976b8b8efb539c07212
+Duplicate result: 200 {'report_id': 'de505f5e-1e7a-4510-a5ea-71291f958894', 'created': False, 'status': 'open'} same_id: True
+TEST clear name and inspect cooldown
+HTTP PUT me/public-name 403  req_e6ba36a56664413fafc66f9b43ebd783
+HTTP GET me/public-name 200  req_1c4711c6e4a640f6ae0be4443fe70de1
+Clear status: 403 name: None cooldown: False
+TEST no push token, no device token is created
+HTTP PUT me/review-reminders/devices 400 VALIDATION_ERROR req_4c9ab7c60c1a4c22a8d093e3a4cbd407
+TEST delete nonexistent QA device
+HTTP DELETE me/review-reminders/devices/qa_missing_8dfb824b5d6b4d13b0574f608805f62e 200  req_2ac3c7ed573c4d269786e24b9de0ca91
+Delete response: 200 {'removed': True, 'device_key': 'qa_missing_8dfb824b5d6b4d13b0574f608805f62e'}
+HTTP GET me/review-reminders 200  req_15b03d2a75b54f6abdd3ca6dc8c02c51
+Device count after checks: 0
+HTTP POST auth/logout 204  req_ef8e8246f2e74422bf186be03fb2152f
+HTTP POST auth/logout 204  req_dd525fef1db04f7d9e46c2f6c22f3e58
+=== edges ===
+HTTP POST users 201  req_e6c04f1712a04e7f88bc1aefeadcc54b
+HTTP POST auth/login 200  req_0dc25f59d66345eaa2746772b53f36ff
+HTTP GET me/reviews/attempts/4bbf3b2f-6df2-4c5f-b5ae-1ebfcc84dabd 404 LESSON_NOT_FOUND req_f92c1e3aec3846f6a2118294a1127ff5
+Probe: 404 LESSON_NOT_FOUND
+HTTP GET me/reviews/attempts/4bbf3b2f-6df2-4c5f-b5ae-1ebfcc84dabd/audio 404 LESSON_NOT_FOUND req_13c1d332da6d4bfaac5222ccaaef5f15
+Probe: 404 LESSON_NOT_FOUND
+HTTP PUT me/reviews/attempts/4bbf3b2f-6df2-4c5f-b5ae-1ebfcc84dabd/drafts/listening/unknown 404 LESSON_NOT_FOUND req_36a615a85b6a41a78f120458d85bbd6c
+Probe: 404 LESSON_NOT_FOUND
+HTTP POST me/reviews/attempts/4bbf3b2f-6df2-4c5f-b5ae-1ebfcc84dabd/submissions 404 LESSON_NOT_FOUND req_ddf43f20e5184e6cbafa9740698f382d
+Probe: 404 LESSON_NOT_FOUND
+HTTP POST auth/password-reset/challenges/4bbf3b2f-6df2-4c5f-b5ae-1ebfcc84dabd/resend 202  req_42961b4896444637aa87a1f8752aefad
+Probe: 202 None
+HTTP POST me/email-verifications/4bbf3b2f-6df2-4c5f-b5ae-1ebfcc84dabd/resend 403  req_79b603bc0c0240cb8bd4e13e40d30841
+Probe: 403 non-JSON
+HTTP POST me/contact-changes 400 VALIDATION_ERROR req_274dd27e806f4266a841a075be999e5b
+Probe: 400 VALIDATION_ERROR
+HTTP POST me/google-link/start 503 GOOGLE_NOT_CONFIGURED req_20830f73c930409b860e03a3a09ac4f6
+Probe: 503 GOOGLE_NOT_CONFIGURED
+HTTP GET auth/google-link/callback 302  req_af78fd9639a0488186ab37ae6f1ec952
+Probe: 302 non-JSON
+HTTP POST auth/logout 204  req_e0fe1a1d601649cf980e532eb825b49d
+=== android ===
+
+com.example.english_app.ExampleInstrumentedTest:
+Error in vocabularyContinueReservesThreeButtonNavigationBarSpace(com.example.english_app.ExampleInstrumentedTest):
+java.lang.AssertionError: View must end above the Android navigation bar
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.example.english_app.ExampleInstrumentedTest.assertViewAboveNavigationBar(ExampleInstrumentedTest.java:79)
+	at com.example.english_app.ExampleInstrumentedTest.lambda$vocabularyContinueReservesThreeButtonNavigationBarSpace$0$com-example-english_app-ExampleInstrumentedTest(ExampleInstrumentedTest.java:57)
+	at com.example.english_app.ExampleInstrumentedTest$$ExternalSyntheticLambda0.perform(D8$$SyntheticClass:0)
+	at androidx.test.core.app.ActivityScenario.lambda$onActivity$2$androidx-test-core-app-ActivityScenario(ActivityScenario.java:794)
+	at androidx.test.core.app.ActivityScenario$$ExternalSyntheticLambda2.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+
+Time: 5.411
+There was 1 failure:
+1) vocabularyContinueReservesThreeButtonNavigationBarSpace(com.example.english_app.ExampleInstrumentedTest)
+java.lang.AssertionError: View must end above the Android navigation bar
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.example.english_app.ExampleInstrumentedTest.assertViewAboveNavigationBar(ExampleInstrumentedTest.java:79)
+	at com.example.english_app.ExampleInstrumentedTest.lambda$vocabularyContinueReservesThreeButtonNavigationBarSpace$0$com-example-english_app-ExampleInstrumentedTest(ExampleInstrumentedTest.java:57)
+	at com.example.english_app.ExampleInstrumentedTest$$ExternalSyntheticLambda0.perform(D8$$SyntheticClass:0)
+	at androidx.test.core.app.ActivityScenario.lambda$onActivity$2$androidx-test-core-app-ActivityScenario(ActivityScenario.java:794)
+	at androidx.test.core.app.ActivityScenario$$ExternalSyntheticLambda2.run(D8$$SyntheticClass:0)
+	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+	at android.app.Instrumentation$SyncRunnable.run(Instrumentation.java:2612)
+	at android.os.Handler.handleCallback(Handler.java:959)
+	at android.os.Handler.dispatchMessage(Handler.java:100)
+	at android.os.Looper.loopOnce(Looper.java:232)
+	at android.os.Looper.loop(Looper.java:317)
+	at android.app.ActivityThread.main(ActivityThread.java:8705)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+=== Demo readiness: Android vocabulary interaction ===
+QA login topResumedActivity=ActivityRecord{dc5b998 u0 com.example.english_app/.HomeActivity t181}
+VOCAB TỪ 1 TRONG 8 [30,1137][540,1164]
+VOCAB TỪ 2 TRONG 8 [30,1137][540,1164]
+VOCAB TỪ 3 TRONG 8 [30,1137][540,1164]
+VOCAB TỪ 4 TRONG 8 [30,1065][540,1142]
+VOCAB TỪ 5 TRONG 8 [30,1065][540,1142]
+VOCAB TỪ 6 TRONG 8 [30,1065][540,1142]
+VOCAB TỪ 7 TRONG 8 [30,1095][540,1164]
+VOCAB TỪ 8 TRONG 8 [30,1065][540,1142]
+NEXT topResumedActivity=ActivityRecord{f86754d u0 com.example.english_app/.ListeningActivity t181}
+
+com.example.english_app.ExampleInstrumentedTest:...
+
+Time: 7.247
+
+OK (3 tests)
+
+
+=== Demo readiness: due review on isolated PostgreSQL ===
+2026-12-07T13:52:05.148Z  INFO 47761 --- [o-auto-1-exec-1] c.e.server.auth.ApiRequestLoggingFilter  : API_REQUEST request_id=req_689b9a0f3ddf41148eac3b61249378a2 method=GET route=/api/v1/me/reviews status=200 outcome=success error_code=- duration_ms=5 user_id=ed166128-72a7-480f-8158-d30cae95c177 remote_ip=127.0.0.1 request_body=- response_body=-
+2026-12-07T13:52:05.167Z  INFO 47761 --- [o-auto-1-exec-2] c.e.server.auth.ApiRequestLoggingFilter  : API_REQUEST request_id=req_1f3e6e8058244c3786e09b791deae7a7 method=POST route=/api/v1/me/reviews/{sourceAttemptId} status=200 outcome=success error_code=- duration_ms=12 user_id=ed166128-72a7-480f-8158-d30cae95c177 remote_ip=127.0.0.1 request_body=- response_body=-
+2026-12-07T13:52:05.176Z  INFO 47761 --- [o-auto-1-exec-3] c.e.server.auth.ApiRequestLoggingFilter  : API_REQUEST request_id=req_a8602c233b40448cbfd21678126d3067 method=POST route=/api/v1/me/reviews/{sourceAttemptId} status=200 outcome=success error_code=- duration_ms=6 user_id=ed166128-72a7-480f-8158-d30cae95c177 remote_ip=127.0.0.1 request_body=- response_body=-
+2026-12-07T13:52:05.182Z  INFO 47761 --- [o-auto-1-exec-4] c.e.server.auth.ApiRequestLoggingFilter  : API_REQUEST request_id=req_3fe9c1778df74a1b8b236076542eb2ee method=GET route=/api/v1/me/reviews/attempts/{reviewAttemptId}/audio status=200 outcome=success error_code=- duration_ms=3 user_id=ed166128-72a7-480f-8158-d30cae95c177 remote_ip=127.0.0.1 request_body=- response_body=-
+2026-12-07T13:52:05.196Z  INFO 47761 --- [o-auto-1-exec-5] c.e.server.auth.ApiRequestLoggingFilter  : API_REQUEST request_id=req_7eae46df453244f991a65582b24edaa7 method=PUT route=/api/v1/me/reviews/attempts/{reviewAttemptId}/drafts/{kind}/{itemId} status=200 outcome=success error_code=- duration_ms=6 user_id=ed166128-72a7-480f-8158-d30cae95c177 remote_ip=127.0.0.1 request_body=- response_body=-
+2026-12-07T13:52:05.202Z  INFO 47761 --- [o-auto-1-exec-6] c.e.server.auth.ApiRequestLoggingFilter  : API_REQUEST request_id=req_b5ead96582b146768f3d3c52cb4ebf50 method=GET route=/api/v1/me/reviews/attempts/{reviewAttemptId} status=200 outcome=success error_code=- duration_ms=3 user_id=ed166128-72a7-480f-8158-d30cae95c177 remote_ip=127.0.0.1 request_body=- response_body=-
+2026-12-07T13:52:05.220Z  INFO 47761 --- [o-auto-1-exec-7] c.e.server.auth.ApiRequestLoggingFilter  : API_REQUEST request_id=req_55c148de061843ebb08a65471d395e9b method=POST route=/api/v1/me/reviews/attempts/{reviewAttemptId}/submissions status=200 outcome=success error_code=- duration_ms=15 user_id=ed166128-72a7-480f-8158-d30cae95c177 remote_ip=127.0.0.1 request_body=- response_body=-
+2026-12-07T13:52:05.227Z  INFO 47761 --- [o-auto-1-exec-8] c.e.server.auth.ApiRequestLoggingFilter  : API_REQUEST request_id=req_57f2e0df14bb4654990648c874644125 method=POST route=/api/v1/me/reviews/attempts/{reviewAttemptId}/submissions status=200 outcome=success error_code=- duration_ms=4 user_id=ed166128-72a7-480f-8158-d30cae95c177 remote_ip=127.0.0.1 request_body=- response_body=-
+2026-12-07T13:52:05.236Z  INFO 47761 --- [o-auto-1-exec-9] c.e.server.auth.ApiRequestLoggingFilter  : API_REQUEST request_id=req_c4fa817ca9d94a8ebb0263a892b3d740 method=GET route=/api/v1/me/review-history status=200 outcome=success error_code=- duration_ms=5 user_id=ed166128-72a7-480f-8158-d30cae95c177 remote_ip=127.0.0.1 request_body=- response_body=-
+[[1;34mINFO[m] [1;32mTests run: 1, Failures: 0, Errors: 0, Skipped: 0[m
+=== Demo readiness: ranking live ===
+USERNAME_MATCH week False
+USERNAME_MATCH month False
+USERNAME_MATCH all_time False
+PAGE 0 actual 0 count 2 rank [1, 2]
+PAGE 1 actual 1 count 2 rank [2, 2]
+=== Live after deploy ===
+USERNAME_MATCH week True
+USERNAME_MATCH month True
+USERNAME_MATCH all_time True
+PAGE 0 actual 0 count 2 rank [1, 2]
+PAGE 1 actual 1 count 2 rank [2, 2]
+SOURCE ef805a31-1ea4-48ec-bafe-2f246f215ecb
+403 REQUEST req_80783bd793f949aba4ce1cefdff5c24c
+REVIEW START 403 b''
+HISTORY 0
+=== Live review after API rebuild ===
+SOURCE 2aedf2d1-2489-41fb-80f9-d09ef1ebf96a
+RESUME SAME True
+REVIEW WAV True
+DRAFT VERIFIED True
+SUBMITTED 200 {'completed': True, 'milestone_completed': False, 'points_awarded': 0}
+HISTORY 1

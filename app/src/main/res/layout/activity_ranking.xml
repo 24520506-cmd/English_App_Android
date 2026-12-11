@@ -24,7 +24,6 @@
                 <TextView android:id="@+id/currentRankTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Hạng của bạn" android:textSize="15sp" android:textColor="@color/pr_white" android:layout_marginTop="0dp" android:lineSpacingExtra="3dp" android:textStyle="bold" />
                 <TextView android:id="@+id/currentRankDetails" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Đang tải…" android:textSize="13sp" android:textColor="@color/pr_muted" android:layout_marginTop="6dp" android:lineSpacingExtra="3dp" />
             </LinearLayout>
-            <Button android:id="@+id/editPublicName" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="10dp" android:background="@drawable/pr_button_bg" android:backgroundTint="@null" android:text="Tên hiển thị trên bảng xếp hạng" android:textAllCaps="false" android:textColor="@color/pr_bg" android:textSize="14sp" />
         </LinearLayout>
     </ScrollView>
     <LinearLayout android:id="@+id/bottomNav" android:layout_width="match_parent" android:layout_height="58dp" android:layout_gravity="bottom" android:orientation="horizontal" android:background="@drawable/pr_tab_bg" android:padding="5dp">

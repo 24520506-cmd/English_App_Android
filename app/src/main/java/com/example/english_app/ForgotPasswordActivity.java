@@ -1,6 +1,5 @@
 package com.example.english_app;
 
-import android.app.Activity;
 import android.os.Bundle;
 import android.os.CountDownTimer;
 import android.provider.Settings;
@@ -12,10 +11,14 @@ import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.RadioGroup;
+
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
+
 import com.example.english_app.api.AuthApi;
 import com.example.english_app.api.AuthRepository;
 
-public class ForgotPasswordActivity extends Activity {
+public class ForgotPasswordActivity extends ComponentActivity {
     private static final long STAGGER_MS = 110L;
     private static final long DURATION_MS = 320L;
 
@@ -31,6 +34,9 @@ public class ForgotPasswordActivity extends Activity {
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { navigateBack(); }
+        });
         setContentView(R.layout.activity_forgot_password);
         getWindow().setStatusBarColor(0xff151932);
         getWindow().setNavigationBarColor(0xff151932);
@@ -81,10 +87,6 @@ public class ForgotPasswordActivity extends Activity {
     @Override protected void onDestroy() {
         if (resendTimer != null) resendTimer.cancel();
         super.onDestroy();
-    }
-
-    @Override public void onBackPressed() {
-        navigateBack();
     }
 
     private void navigateBack() {
@@ -241,7 +243,7 @@ public class ForgotPasswordActivity extends Activity {
         subtitle.setText(step == 0 ? "Nhận mã qua " + channelLabel()
             : step == 1 ? "Xác minh mã OTP" : "Đặt mật khẩu mới");
         description.setText(step == 0 ? "Mã khôi phục sẽ được gửi qua " + channelLabel() + " đã đăng ký."
-            : step == 1 ? "Nhập mã 6 số đã gửi qua " + channelLabel() + ". Mã có hiệu lực trong 5 phút."
+            : step == 1 ? "Khi nhận được mã qua " + channelLabel() + ", hãy nhập mã 6 số. Mã có hiệu lực trong 5 phút."
             : "Chọn mật khẩu mới cho tài khoản của bạn.");
         boolean verified = step == 1 && resetGrant != null;
         otp.setVisibility(verified ? View.GONE : View.VISIBLE);

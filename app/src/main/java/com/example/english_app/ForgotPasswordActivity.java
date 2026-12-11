@@ -1,25 +1,31 @@
 package com.example.english_app;
 
-import android.app.Activity;
 import android.os.Bundle;
 import android.os.CountDownTimer;
 import android.provider.Settings;
+import android.text.InputType;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.RadioGroup;
+
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
+
 import com.example.english_app.api.AuthApi;
 import com.example.english_app.api.AuthRepository;
 
-public class ForgotPasswordActivity extends Activity {
+public class ForgotPasswordActivity extends ComponentActivity {
     private static final long STAGGER_MS = 110L;
     private static final long DURATION_MS = 320L;
 
     private int step;
     private String challengeId;
     private String resetGrant;
+    private String recoveryChannel = "gmail";
     private CountDownTimer resendTimer;
     private EditText username, email, otp, newPassword, confirmPassword;
     private TextView subtitle, description, status;
@@ -28,6 +34,9 @@ public class ForgotPasswordActivity extends Activity {
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { navigateBack(); }
+        });
         setContentView(R.layout.activity_forgot_password);
         getWindow().setStatusBarColor(0xff151932);
         getWindow().setNavigationBarColor(0xff151932);
@@ -41,6 +50,7 @@ public class ForgotPasswordActivity extends Activity {
         resetSection = findViewById(R.id.forgotResetSection);
         username = findViewById(R.id.forgotUsername);
         email = findViewById(R.id.forgotEmail);
+        RadioGroup channels = findViewById(R.id.forgotChannel);
         otp = findViewById(R.id.forgotOtp);
         newPassword = findViewById(R.id.forgotNewPassword);
         confirmPassword = findViewById(R.id.forgotConfirmPassword);
@@ -56,6 +66,11 @@ public class ForgotPasswordActivity extends Activity {
         continueReset.setOnClickListener(v -> showStep(2));
         resend.setOnClickListener(v -> resendCode());
         complete.setOnClickListener(v -> completeReset());
+        channels.setOnCheckedChangeListener((group, checkedId) -> {
+            recoveryChannel = checkedId == R.id.forgotChannelZalo ? "zalo" : "gmail";
+            updateRecoveryChannel();
+        });
+        updateRecoveryChannel();
         View.OnFocusChangeListener focus = (view, focused) -> {
             if (Settings.Global.getFloat(getContentResolver(),
                 Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f) {
@@ -74,10 +89,6 @@ public class ForgotPasswordActivity extends Activity {
         super.onDestroy();
     }
 
-    @Override public void onBackPressed() {
-        navigateBack();
-    }
-
     private void navigateBack() {
         if (step == 2) {
             showStep(1);
@@ -91,19 +102,24 @@ public class ForgotPasswordActivity extends Activity {
 
     private void requestCode() {
         String user = username.getText().toString().trim();
-        String mail = email.getText().toString().trim();
+        String contact = email.getText().toString().trim();
         if (!user.matches("[A-Za-z0-9_]{3,30}")) {
             username.setError("Nhập đúng tên đăng nhập");
             username.requestFocus();
             return;
         }
-        if (!mail.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) {
-            email.setError("Nhập Gmail đã đăng ký");
+        boolean validContact = "gmail".equals(recoveryChannel)
+            ? contact.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")
+            : contact.replaceAll("[^0-9]", "").length() >= 8
+                && contact.replaceAll("[^0-9]", "").length() <= 15;
+        if (!validContact) {
+            email.setError("gmail".equals(recoveryChannel)
+                ? "Nhập email đã đăng ký" : "Nhập số điện thoại đã đăng ký");
             email.requestFocus();
             return;
         }
         send.setEnabled(false);
-        AuthRepository.get(this).startPasswordReset(user, mail,
+        AuthRepository.get(this).startPasswordReset(user, recoveryChannel, contact,
             new AuthRepository.Result<AuthApi.PasswordResetChallenge>() {
                 @Override public void success(AuthApi.PasswordResetChallenge challenge) {
                     send.setEnabled(true);
@@ -117,7 +133,7 @@ public class ForgotPasswordActivity extends Activity {
                     otp.setText("");
                     showStep(1);
                     showStatus(challenge.message == null
-                        ? "Nếu thông tin phù hợp, mã khôi phục sẽ được gửi qua Gmail."
+                        ? "Nếu thông tin phù hợp, mã khôi phục sẽ được gửi qua " + channelLabel() + "."
                         : challenge.message);
                     startResendTimer();
                 }
@@ -141,7 +157,7 @@ public class ForgotPasswordActivity extends Activity {
                     }
                     otp.setText("");
                     showStatus(challenge == null || challenge.message == null
-                        ? "Nếu thông tin phù hợp, mã khôi phục sẽ được gửi qua Gmail."
+                        ? "Nếu thông tin phù hợp, mã khôi phục sẽ được gửi qua " + channelLabel() + "."
                         : challenge.message);
                     startResendTimer();
                 }
@@ -224,10 +240,10 @@ public class ForgotPasswordActivity extends Activity {
         startSection.setVisibility(step == 0 ? View.VISIBLE : View.GONE);
         otpSection.setVisibility(step == 1 ? View.VISIBLE : View.GONE);
         resetSection.setVisibility(step == 2 ? View.VISIBLE : View.GONE);
-        subtitle.setText(step == 0 ? "Nhận mã qua Gmail"
+        subtitle.setText(step == 0 ? "Nhận mã qua " + channelLabel()
             : step == 1 ? "Xác minh mã OTP" : "Đặt mật khẩu mới");
-        description.setText(step == 0 ? "Mã khôi phục sẽ được gửi đến Gmail đã đăng ký."
-            : step == 1 ? "Nhập mã 6 số đã gửi đến Gmail của bạn. Mã có hiệu lực trong 5 phút."
+        description.setText(step == 0 ? "Mã khôi phục sẽ được gửi qua " + channelLabel() + " đã đăng ký."
+            : step == 1 ? "Khi nhận được mã qua " + channelLabel() + ", hãy nhập mã 6 số. Mã có hiệu lực trong 5 phút."
             : "Chọn mật khẩu mới cho tài khoản của bạn.");
         boolean verified = step == 1 && resetGrant != null;
         otp.setVisibility(verified ? View.GONE : View.VISIBLE);
@@ -268,6 +284,19 @@ public class ForgotPasswordActivity extends Activity {
     private void showStatus(String message) {
         status.setText(message);
         status.setVisibility(View.VISIBLE);
+    }
+
+    private String channelLabel() { return "gmail".equals(recoveryChannel) ? "Gmail" : "Zalo"; }
+
+    private void updateRecoveryChannel() {
+        boolean gmail = "gmail".equals(recoveryChannel);
+        TextView label = findViewById(R.id.forgotContactLabel);
+        label.setText(gmail ? "Gmail đã đăng ký" : "Số điện thoại Zalo đã đăng ký");
+        email.setHint(gmail ? "name@example.com" : "+84 9xx xxx xxx");
+        email.setInputType(gmail ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            : InputType.TYPE_CLASS_PHONE);
+        send.setText(gmail ? "Gửi mã Gmail  →" : "Gửi mã Zalo  →");
+        if (step == 0) showStep(0);
     }
 
     private void animateEntrance(View back) {

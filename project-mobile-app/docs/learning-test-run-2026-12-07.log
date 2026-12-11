@@ -1,0 +1,157 @@
+=== Android QA ===
+QA login topResumedActivity=ActivityRecord{ed52a3c u0 com.example.english_app/.HomeActivity t166}
+VOCAB TỪ 1 TRONG 8
+VOCAB TỪ 2 TRONG 8
+VOCAB TỪ 3 TRONG 8
+VOCAB TỪ 4 TRONG 8
+VOCAB TỪ 5 TRONG 8
+VOCAB TỪ 6 TRONG 8
+VOCAB TỪ 7 TRONG 8
+VOCAB TỪ 8 TRONG 8
+Restored first choice: true
+Audio UI: [('audioBody', 'Audio đang phát.'), ('play', 'Ⅱ Tạm dừng'), ('audioTime', '00:06 / 02:41')]
+After listening submit: topResumedActivity=ActivityRecord{8be5fb3 u0 com.example.english_app/.ListeningResultActivity t166}
+[('back', '← Quay lại', '[30,69][540,118]'), ('title', 'Kết quả nghe', '[30,148][540,191]'), ('eyebrow', 'KẾT QUẢ BÀI NGHE', '[30,203][540,230]'), ('result', 'Bạn trả lời đúng 1/7 câu · Độ chính xác 14.29%', '[30,241][540,268]'), ('explainTitle', 'Đáp án & giải thích', '[52,318][518,347]'), ('', 'CÂU 1 · CHƯA ĐÚNG', '[71,380][499,404]'), ('', 'Why did the speaker start working part-time?', '[71,414][499,442]'), ('', 'Bạn trả lời: To become a professional investor.', '[71,454][499,478]'), ('', 'Đáp án: To pay for some personal needs.', '[71,485][499,509]'), ('', 'The speaker wanted to pay for personal needs without asking their parents.', '[71,519][499,564]'), ('', 'CÂU 2 · CHƯA ĐÚNG', '[71,616][499,640]'), ('', 'What made the speaker surprised about their spending?', '[71,650][499,702]'), ('', 'Bạn trả lời: The salary was paid late.', '[71,714][499,738]'), ('', 'Đáp án: Small purchases added up to a large amount.', '[71,745][499,769]'), ('', 'Coffee, deliveries, and clothes seemed affordable individually but cost a lot together.', '[71,779][499,824]'), ('', 'CÂU 3 · CHÍNH XÁC', '[71,876][499,900]'), ('', 'How much of the speaker’s income was saved each month in the example?', '[71,910][499,962]'), ('', 'Bạn trả lời: 15 percent', '[71,974][499,998]'), ('', 'Đáp án: 15 percent', '[71,1005][499,1029]'), ('', 'The speaker allocated 60% to necessities, 25% to personal activities, and 15% to savings.', '[71,1039][499,1084]'), ('', 'CÂU 4 · CHƯA ĐÚNG', '[71,1136][499,1160]')]
+Reached writing topResumedActivity=ActivityRecord{bb4c8ad u0 com.example.english_app/.WritingActivity t166}
+Back from writing: topResumedActivity=ActivityRecord{8be5fb3 u0 com.example.english_app/.ListeningResultActivity t166}
+Writing draft restored: True
+After writing submit: topResumedActivity=ActivityRecord{dff511e u0 com.example.english_app/.LessonCompleteActivity t166}
+[('back', '← Quay lại', '[30,69][540,118]'), ('title', 'Hoàn thành bài học', '[30,148][540,191]'), ('eyebrow', '✓ HOÀN THÀNH!', '[30,203][540,230]'), ('done', 'ĐÃ LƯU BÀI VIẾT', '[30,252][540,301]'), ('doneDesc', 'Bài viết đã được máy chủ lưu thành công.', '[30,311][540,338]'), ('summaryTitle', 'CÂU VIẾT ĐÃ NỘP · 3', '[52,388][518,417]'), ('summaryBody', 'I made a weekly budget for my new job.  I keep an emergency fund for unexpected laptop repairs.  My financial goal is to buy a computer before next semester.', '[52,425][518,555]'), ('wordsTitle', 'TỪ VỰNG ĐÃ HỌC · 8', '[52,616][518,645]'), ('wordsBody', '✓ income ✓ expense ✓ savings ✓ budget ✓ emergency fund ✓ debt ✓ affordable ✓ financial goal', '[52,653][518,846]'), ('pointsTitle', 'Điểm học tập', '[52,907][518,936]'), ('pointsBody', 'Được cộng 32 điểm', '[52,944][518,969]'), ('scheduleTitle', 'Lịch ôn', '[52,1030][518,1059]'), ('scheduleBody', 'Ôn tập vào D+1, D+3, D+7 tính theo ngày hoàn thành.', '[52,1067][518,1092]'), ('feedback', 'Xem nhận xét bài viết  →', '[30,1139][540,1164]')]
+ATTEMPT fb90c8a0-65b5-4573-a1e2-f66df9bcc9b9
+FEEDBACK [('back', '← Quay lại'), ('title', 'Nhận xét bài viết'), ('eyebrow', 'NHẬN XÉT BÀI VIẾT'), ('subtitle', 'Đã tải 3 bản viết. Nhận xét đang được xử lý.'), ('', 'Câu đã nộp · 1'), ('', 'Câu gốc: I made a weekly budget for my new job.'), ('', 'Đang chờ nhận xét'), ('', 'Câu đã nộp · 2'), ('', 'Câu gốc: I keep an emergency fund for unexpected laptop repairs.'), ('', 'Đang chờ nhận xét'), ('', 'Câu đã nộp · 3'), ('', 'Câu gốc: My financial goal is to buy a computer before next semester.'), ('', 'Đang chờ nhận xét'), ('history', 'Xem lịch sử học')]
+FEEDBACK AFTER 40s [('back', '← Quay lại'), ('title', 'Nhận xét bài viết'), ('eyebrow', 'NHẬN XÉT BÀI VIẾT'), ('subtitle', 'Đã tải 3 bản viết. Nhận xét đang được xử lý.'), ('', 'Câu đã nộp · 1'), ('', 'Câu gốc: I made a weekly budget for my new job.'), ('', 'Đang chờ nhận xét'), ('', 'Câu đã nộp · 2'), ('', 'Câu gốc: I keep an emergency fund for unexpected laptop repairs.'), ('', 'Đang chờ nhận xét'), ('', 'Câu đã nộp · 3'), ('', 'Câu gốc: My financial goal is to buy a computer before next semester.'), ('', 'Đang chờ nhận xét'), ('history', 'Xem lịch sử học')]
+REVIEWS [('‹  Quay lại', 'true'), ('Ôn tập theo lịch', 'true'), ('Các mốc D+1, D+3 và D+7 được tải từ tài khoản của bạn.', 'true'), ('Hôm nay chưa có mốc ôn đến hạn. Mốc sắp tới sẽ được nhắc vào đúng ngày.', 'true'), ('Xem lịch sử ôn', 'true'), ('Cài đặt nhắc ôn', 'true')]
+topResumedActivity=ActivityRecord{847af32 u0 com.example.english_app/.WritingFeedbackActivity t168}
+← Quay lại
+Nhận xét bài viết
+NHẬN XÉT BÀI VIẾT
+Đã tải 3 bản viết. Nhận xét đang được xử lý.
+Câu đã nộp · 1
+Câu gốc: I made a weekly budget for my new job.
+Đang tạo nhận xét
+Câu đã nộp · 2
+Câu gốc: I keep an emergency fund for unexpected laptop repairs.
+Đang tạo nhận xét
+Câu đã nộp · 3
+Câu gốc: My financial goal is to buy a computer before next semester.
+Đang tạo nhận xét
+Xem lịch sử học
+=== HTTP QA ===
+HTTP POST users 201  req_50212dc58db5455ebf7271cd26da109f
+HTTP POST auth/login 200  req_cb5df42289f2400189b7b8879cd2becb
+HTTP GET lessons 200  req_32e33328d336479da4e1b6bf843b965e
+HTTP GET me/catalog 200  req_f3e3519addb44f0ab7f15066d876475a
+CASE CAT-01 PASS published=12
+HTTP GET lessons/c247f25b-1722-39cd-babf-9830f404be40 200  req_695dfec19f8f4732969f7083a9d97288
+HTTP GET lessons/b6897966-c267-4518-9d59-c983d04e969c 404 LESSON_NOT_FOUND req_e6ecd733c08142f2b1efc4cfa3712498
+CASE CAT-02 PASS questions=7
+HTTP GET lessons/c247f25b-1722-39cd-babf-9830f404be40/audio 200  req_a634338effb946ca844a314483c7aa84
+HTTP GET lessons/c247f25b-1722-39cd-babf-9830f404be40/audio-assets/FIN_5_5_6_0_A_LISTEN 200  req_b1e3fbb6f9e4432f9fc2b45e17fb7114
+CASE CAT-03 PASS 
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress 200  req_2577f8e2e0e8480d8adc36806a3de19e
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress/stage_1 200  req_4021efb229fe4a92853b226788d88109
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress 200  req_218fe3e022004dffb9eba81aa9581a6b
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress/stage_1 200  req_20231352d34e4d16b927daa5a167a230
+CASE PRG-01 FAIL {'content_id': 'c247f25b-1722-39cd-babf-9830f404be40', 'stages': {'stage_1': True, 'stage_2': False}}
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts 201  req_dca499e25b2c4b3da69afe56eb7224df
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts 201  req_84acb4944d394cdfad6ac3bcbfa0f0b1
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277 200  req_55951355a8394f03bbb1f49fa0d7a175
+CASE LES-01 PASS 
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/listening/audio-completions 400 VALIDATION_ERROR req_d1c62e48df8a44ef8dcb8807d8c4201e
+CASE LES-04a PASS 400
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/vocabulary/FIN_5_5_6_0_V01 200  req_e42c5cf3902c4fd2a8604da8840f8630
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/vocabulary/FIN_5_5_6_0_V02 200  req_a14c3a1c433d46d898e3597e2268976e
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/vocabulary/FIN_5_5_6_0_V03 200  req_8eb64b0035b444d98e7658968666c57b
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/vocabulary/FIN_5_5_6_0_V04 200  req_9e4cdf3d56b940c18ecd7d6a829d1234
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/vocabulary/FIN_5_5_6_0_V05 200  req_5c20e3f43b384f7a8cb3783ec0668dc6
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/vocabulary/FIN_5_5_6_0_V06 200  req_a870c9fe5f91408b8ed1a22557d30c24
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/vocabulary/FIN_5_5_6_0_V07 200  req_fe4304c6d6b0418ea48e3d19416a77de
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/vocabulary/FIN_5_5_6_0_V08 200  req_725ca56fa59941df97553e4bae867968
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277 200  req_d91b791ba162448c95ea57bc48408859
+CASE LES-02 PASS 
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/listening/drafts/FIN_5_5_6_0_Q01 200  req_a0eb44f9ed824d7c8a49723ca77accf3
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/listening/drafts/FIN_5_5_6_0_Q01 200  req_d5cbf878559a4970a4ac2f63547930bc
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277 200  req_4a55f372bbce4e83ab0106e5925de1d7
+CASE LES-03 PASS 
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/listening/submissions 400 VALIDATION_ERROR req_a1cd1fe048164ad782e2f23dd7ec01c2
+CASE LES-05a PASS 400
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/listening/submissions 200  req_ed903b3ced264547895a69ba09a17199
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277 200  req_fc86e9942c8243d0a8f72a8e54408e3f
+CASE LES-05b PASS {'vocabulary_total': 8, 'vocabulary_seen': 8, 'writing_completed': False, 'audio_completed': False, 'listening_completed': True, 'vocabulary_completed': True}
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/listening/submissions 200  req_a143e15f9e15423d89129dbc5bf151d0
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/listening/submissions 409 IDEMPOTENCY_KEY_REUSED req_a153a25f78964256996c259edb2f03aa
+CASE LES-05c PASS 
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/listening/audio-completions 200  req_926b3da4ad8044c98bf2bbd1490412ae
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277 200  req_a6c5dbba47b448deb26fbac5efaeecb3
+CASE LES-04b PASS 200
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/writing/drafts/FIN_5_5_6_0_W01 200  req_13cf17bfbb3f4b84af7f01f5d295061d
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277 200  req_394ba356071d4af88015a0b6f1a69631
+CASE LES-06 PASS 
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/writing/submissions 400 VALIDATION_ERROR req_b2cdcdc53fa74110b80ca91fb668fe04
+CASE LES-07a PASS 400
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/writing/submissions 200  req_dfb74cc62b5044d1a0f0b6ff0c951e6a
+CASE LES-07b PASS attempt=8dc771e4-fcd5-4be8-92b3-ebe4f9954277 points=32
+HTTP POST me/lessons/c247f25b-1722-39cd-babf-9830f404be40/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/writing/submissions 409 SUBMISSION_ALREADY_COMPLETED req_15b3bd31133f400b9973cf45a0ffe30c
+HTTP GET me/learning/history?page=0&size=10 200  req_28f1b38fafa04186aff69c4d73173c59
+CASE LES-08 PASS 409
+HTTP GET me/progress 200  req_0603f706c10c47d4a744674ff0a18ce2
+CASE PRG-02 PASS 
+HTTP GET me/reviews 200  req_2ef5914bd1ca47c28b8e122fbeada720
+CASE REV-01a PASS [(1, 'upcoming'), (3, 'upcoming'), (7, 'upcoming')]
+HTTP POST me/reviews/8dc771e4-fcd5-4be8-92b3-ebe4f9954277 403  req_8f560f2f79084f27a691e36026776404
+CASE REV-01b OBSERVED 403 before due date
+HTTP GET me/review-history?page=0&size=10 200  req_0c51b8e68f8b40fa81aa071a7629a045
+CASE REV-05 PASS items=0
+HTTP GET me/learning/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/writing-feedback 200  req_ac5e5f57628e4b3bb2468f63a211a69c
+FEEDBACK t0 [('processing', None)]
+HTTP GET me/learning/attempts/8dc771e4-fcd5-4be8-92b3-ebe4f9954277/writing-feedback 200  req_308d0712fb6a437ea9c93408b2531b99
+CASE LES-08b PASS versions=3
+CASE AI-40 PENDING_OR_FAIL [('processing', None, False, True)]
+HTTP POST auth/logout 204  req_eebf3c9a1fe344e0a6e1fa2c847a25d6
+=== Stage schema retest ===
+HTTP POST users 201  req_371203074ccc40b5994511ec77ccc7a7
+HTTP POST auth/login 200  req_aebc42b081da40328188a9e3ecc0007c
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress 200  req_75b94bec0ef44471a1565beca1d47f71
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress/stage_1 200  req_1e14894505bb4aafb27c24e622cf4e8d
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress/stage_2 200  req_dcb53e36799349d485d69cd06c133bb2
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress 200  req_1dee787d766b49b98d92798a369b247a
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress/stage_1 200  req_60da4268fa574410b0dde51350a060f7
+HTTP GET me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress 200  req_1ee26a13c5f54fceaa65adde6e432678
+HTTP PUT me/lessons/c247f25b-1722-39cd-babf-9830f404be40/progress/qa_invalid_stage 400 VALIDATION_ERROR req_f46c5c13442f43e8a88c733e5dcaa5b0
+CASE PRG-01-RETEST PASS {'stage_1': False, 'stage_2': False} -> {'stage_1': True, 'stage_2': True} -> {'stage_1': False, 'stage_2': True}; invalid=400
+HTTP POST auth/logout 204  req_7feb80d1e3f04b0a87d14ed763539a23
+=== Android follow-up: fb90c8a0-65b5-4573-a1e2-f66df9bcc9b9 ===
+UI-06 PASS: All three original answers displayed grammar, word usage, and naturalness feedback after reopening. Exact completion time not measured.
+UI-07 PASS: Submitted prompt 2 correction. UI: Đã gửi câu sửa. Nhận xét mới đang được xử lý.
+UI-07: Send enabled=false. Feedback reopened with v1 original and Câu 2 · Bản sửa v2. New correction feedback status: Đang tạo nhận xét.
+=== Public-name and reminder-device API follow-up ===
+HTTP POST users 201  req_cbd5ce382d0a45818ecc9412fee8056f
+HTTP POST auth/login 200  req_fddf7a6639c24caea1415c5aca08e6a4
+HTTP POST users 201  req_851ea7f9965642feb08fdfc1bb5c4660
+HTTP POST auth/login 200  req_d19213ee59c242ca884240c74afc3bce
+TEST arbitrary short name
+HTTP PUT me/public-name 400 VALIDATION_ERROR req_86f6620214ea44798e1c4db244809634
+TEST valid name and readback
+HTTP PUT me/public-name 403  req_02a4c50fdb694b20bf6e5e4af1e909ff
+HTTP GET me/public-name 200  req_bec7e4da02bc4d9ca5678c92c5a0cb62
+Name persisted: False
+TEST invalid reason and accepted report
+HTTP POST me/public-name/reports 400 VALIDATION_ERROR req_50a38c54808c44579df117f3c7b4a184
+HTTP POST me/public-name/reports 200  req_fb4de1eb96b14c80aa37c54596f90f6e
+Report status: 200 result: {'report_id': '3628bce4-4ee7-4874-b1b0-4624f02da6f6', 'created': True, 'status': 'open'}
+TEST duplicate report
+HTTP POST me/public-name/reports 200  req_2492e3189dc24111ae935a35bb05a519
+Duplicate result: 200 {'report_id': '3628bce4-4ee7-4874-b1b0-4624f02da6f6', 'created': False, 'status': 'open'} same_id: True
+TEST clear name and inspect cooldown
+HTTP PUT me/public-name 403  req_7ce839cb4014478b8f42148bf0b294e9
+HTTP GET me/public-name 200  req_0005ddc636744f0b8632ad32826d93fe
+Clear status: 403 name: None cooldown: False
+TEST no push token, no device token is created
+HTTP PUT me/review-reminders/devices 400 VALIDATION_ERROR req_0d8edc372a7046eb9b91532fb5c1437d
+TEST delete nonexistent QA device
+HTTP DELETE me/review-reminders/devices/qa_missing_2259fc5862cd4cc8aca8124c1b23c9fb 200  req_ebf1a3f11b754cfca75d9b0917ea5b17
+Delete response: 200 {'removed': True, 'device_key': 'qa_missing_2259fc5862cd4cc8aca8124c1b23c9fb'}
+HTTP GET me/review-reminders 200  req_71aef2f96ccb4960bbbfb8bf56ad248a
+Device count after checks: 0
+HTTP POST auth/logout 204  req_c9471ad316c34f309e51577ec772bc9e
+HTTP POST auth/logout 204  req_f675b55a5fb04d37953ceab11125c020

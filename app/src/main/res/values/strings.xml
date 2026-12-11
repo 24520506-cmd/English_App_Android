@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">English_App</string>
+    <string name="writing_back_to_feedback">Về nhận xét</string>
+    <string name="writing_revision_result_title">Kết quả bản sửa</string>
+    <string name="writing_revision_result_loading">Đang tải nhận xét bản sửa…</string>
+    <string name="register_public_username_note">Tên đăng nhập sẽ hiện trên bảng xếp hạng. Bạn có thể dùng biệt danh.</string>
+    <string name="change_gmail">Đổi Gmail</string>
 </resources>

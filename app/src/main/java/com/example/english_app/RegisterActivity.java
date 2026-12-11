@@ -17,7 +17,7 @@ import com.example.english_app.api.AuthRepository;
 import com.example.english_app.api.UserApi;
 
 public class RegisterActivity extends Activity {
-    private EditText username, password, confirm, email, phone;
+    private EditText username, password, confirm, email;
     private TextView error;
     private boolean motion;
 
@@ -31,21 +31,14 @@ public class RegisterActivity extends Activity {
         password = findViewById(R.id.passwordInput);
         confirm = findViewById(R.id.confirmInput);
         email = findViewById(R.id.emailInput);
-        phone = findViewById(R.id.phoneInput);
         error = findViewById(R.id.errorMessage);
         View back = findViewById(R.id.backButton);
         View loginLink = findViewById(R.id.loginLink);
         back.setOnClickListener(v -> finish());
         loginLink.setOnClickListener(v -> finish());
-        setupFocus(username); setupFocus(email); setupFocus(phone); setupFocus(password); setupFocus(confirm);
         toggleVisibility(password, findViewById(R.id.togglePassword));
         toggleVisibility(confirm, findViewById(R.id.toggleConfirm));
         TextView submit = findViewById(R.id.createAccountButton);
-        pressFeedback(back);
-        pressFeedback(submit);
-        pressFeedback(loginLink);
-        pressFeedback(findViewById(R.id.togglePassword));
-        pressFeedback(findViewById(R.id.toggleConfirm));
         submit.setOnClickListener(v -> {
             String u = username.getText().toString().trim();
             String p = password.getText().toString();
@@ -68,9 +61,8 @@ public class RegisterActivity extends Activity {
             submit.setEnabled(false);
             submit.setText("Đang tạo tài khoản...");
             String emailValue = email.getText().toString().trim();
-            String phoneValue = phone.getText().toString().trim();
             AuthRepository.get(this).register(u, p,
-                emailValue.isEmpty() ? null : emailValue, phoneValue.isEmpty() ? null : phoneValue,
+                emailValue.isEmpty() ? null : emailValue,
                 new AuthRepository.Result<UserApi.Account>() {
                 @Override public void success(UserApi.Account account) {
                     if (isFinishing()) return;

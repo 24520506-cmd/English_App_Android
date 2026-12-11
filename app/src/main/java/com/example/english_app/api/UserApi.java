@@ -1,5 +1,6 @@
 package com.example.english_app.api;
 
+import com.google.gson.annotations.SerializedName;
 import java.util.Map;
 import java.util.List;
 import retrofit2.Call;
@@ -13,28 +14,30 @@ import retrofit2.http.POST;
 import retrofit2.http.PUT;
 
 public interface UserApi {
-    @GET("me") Call<Account> profile(@Header("Authorization") String bearer);
+    @GET("me/profile") Call<Account> profile(@Header("Authorization") String bearer);
 
     // These protected verification and contact-management routes require the active bearer token.
-    @POST("me/email-verifications") Call<EmailOtpChallenge> startEmailVerification(
+    @POST("me/contacts/email-verifications") Call<EmailOtpChallenge> startEmailVerification(
             @Header("Authorization") String bearer);
-    @POST("me/email-verifications/{challengeId}/resend") Call<EmailOtpChallenge> resendEmailVerification(
+    @POST("me/contacts/email-verifications/{challengeId}/resend") Call<EmailOtpChallenge> resendEmailVerification(
             @Header("Authorization") String bearer, @Path("challengeId") String challengeId);
-    @POST("me/email-verifications/{challengeId}/verify") Call<EmailVerificationResult> verifyEmail(
+    @POST("me/contacts/email-verifications/{challengeId}/verify") Call<EmailVerificationResult> verifyEmail(
             @Header("Authorization") String bearer, @Path("challengeId") String challengeId,
             @Body OtpCodeRequest request);
-    @POST("me/contact-changes") Call<com.google.gson.JsonObject> startContactChange(
+    @POST("me/contacts/changes") Call<EmailOtpChallenge> startContactChange(
             @Header("Authorization") String bearer, @Body ContactChangeRequest request);
-    @POST("me/contact-changes/{changeId}/verify") Call<Account> verifyContactChange(
+    @POST("me/contacts/changes/{changeId}/resend") Call<EmailOtpChallenge> resendContactChange(
+            @Header("Authorization") String bearer, @Path("changeId") String changeId);
+    @POST("me/contacts/changes/{changeId}/verify") Call<EmailVerificationResult> verifyContactChange(
             @Header("Authorization") String bearer, @Path("changeId") String changeId,
-            @Body ContactChangeVerifyRequest request);
-    @PATCH("me") Call<Account> updateProfile(@Header("Authorization") String bearer,
+            @Body OtpCodeRequest request);
+    @PATCH("me/profile") Call<Account> updateProfile(@Header("Authorization") String bearer,
                                              @Body UpdateProfileRequest request);
     @GET("me/preferences") Call<LearnerPreferences> preferences(
             @Header("Authorization") String bearer);
     @PUT("me/preferences") Call<Void> updatePreferences(
             @Header("Authorization") String bearer, @Body LearnerPreferencesRequest request);
-    @POST("me/password-change") Call<Void> changePassword(@Header("Authorization") String bearer,
+    @POST("me/security/password-change") Call<Void> changePassword(@Header("Authorization") String bearer,
                                                            @Body PasswordChangeRequest request);
     @GET("me/sessions") Call<SessionsResult> sessions(@Header("Authorization") String bearer);
     @DELETE("me/sessions/{session_id}") Call<Void> revokeSession(@Header("Authorization") String bearer,
@@ -60,7 +63,11 @@ public interface UserApi {
     }
 
     final class EmailOtpChallenge {
-        public String challenge_id, masked_email, resend_after_at;
+        @SerializedName(value = "challenge_id", alternate = {"change_id"})
+        public String challenge_id;
+        @SerializedName(value = "masked_email", alternate = {"masked_value"})
+        public String masked_email;
+        public String resend_after_at, verification_method;
     }
 
     final class EmailVerificationResult {
@@ -107,11 +114,6 @@ public interface UserApi {
             this.new_value = newValue;
             this.current_password = currentPassword;
         }
-    }
-
-    final class ContactChangeVerifyRequest {
-        public final String otp;
-        public ContactChangeVerifyRequest(String otp) { this.otp = otp; }
     }
 
     final class Session {

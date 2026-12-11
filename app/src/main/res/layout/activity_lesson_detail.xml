@@ -26,19 +26,19 @@
                     android:layout_height="wrap_content" android:layout_marginTop="8dp"
                     android:textColor="@color/lv_muted" android:textSize="13sp" />
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="18dp" android:text="NỘI DUNG BÀI HỌC"
+                    android:layout_marginTop="18dp" android:text="MÔ TẢ BÀI HỌC"
                     android:textStyle="bold" android:textColor="@color/lv_mint" />
                 <TextView android:id="@+id/lessonContent" android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:layout_marginTop="10dp"
                     android:padding="16dp" android:background="@drawable/lv_panel"
-                    android:text="Đang tải nội dung…" android:textColor="@color/lv_text"
+                    android:text="Đang tải mô tả…" android:textColor="@color/lv_text"
                     android:textSize="14sp" android:lineSpacingExtra="4dp" />
                 <TextView android:id="@+id/lessonAudioStatus" android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:layout_marginTop="16dp"
                     android:textColor="@color/lv_muted" android:textSize="13sp" />
                 <TextView android:id="@+id/btnPlayAudio" android:layout_width="match_parent"
                     android:layout_height="52dp" android:layout_marginTop="8dp" android:gravity="center"
-                    android:background="@drawable/lv_button" android:text="Phát audio WAV ▶"
+                    android:background="@drawable/lv_button" android:text="Nghe thử bài học ▶"
                     android:textStyle="bold" android:textColor="@color/lv_bg" android:visibility="gone" />
                 <TextView android:id="@+id/startLesson" android:layout_width="match_parent"
                     android:layout_height="54dp" android:layout_marginTop="18dp" android:gravity="center"

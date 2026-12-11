@@ -15,6 +15,7 @@
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Email" android:textColor="@color/pf_text" android:textSize="15sp" android:textStyle="bold" />
                 <TextView android:id="@+id/pfEmailVerificationStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Đang tải…" android:textColor="@color/pf_muted" android:textSize="13sp" android:layout_marginTop="6dp" />
                 <Button android:id="@+id/pfVerifyEmail" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="10dp" android:background="@drawable/pf_outline_bg" android:backgroundTint="@null" android:text="Xác minh email" android:textAllCaps="false" android:textColor="@color/pf_mint" android:textStyle="bold" android:visibility="gone" />
+                <Button android:id="@+id/pfChangeEmail" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="10dp" android:background="@drawable/pf_outline_bg" android:backgroundTint="@null" android:text="@string/change_gmail" android:textAllCaps="false" android:textColor="@color/pf_mint" android:textStyle="bold" />
             </LinearLayout>
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp" android:layout_marginTop="12dp" android:background="@drawable/pf_card_bg" android:id="@+id/pfOpenChangePassword" android:foreground="?android:attr/selectableItemBackground" android:focusable="true">
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Đổi mật khẩu ›" android:textColor="@color/pf_text" android:textSize="15sp" android:layout_marginTop="0dp" android:lineSpacingExtra="3dp" android:textStyle="bold" />
@@ -24,6 +25,16 @@
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Quản lý phiên ›" android:textColor="@color/pf_text" android:textSize="15sp" android:layout_marginTop="0dp" android:lineSpacingExtra="3dp" android:textStyle="bold" />
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Xem và thu hồi các phiên còn hoạt động" android:textColor="@color/pf_muted" android:textSize="13sp" android:layout_marginTop="6dp" android:lineSpacingExtra="3dp" />
             </LinearLayout>
+            <Button
+                android:id="@+id/pfOpenDeleteAccount"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/pf_outline_bg"
+                android:backgroundTint="@null"
+                android:text="Yêu cầu xóa tài khoản"
+                android:textAllCaps="false"
+                android:textColor="@color/pf_text" />
         </LinearLayout>
     </ScrollView>
 </FrameLayout>

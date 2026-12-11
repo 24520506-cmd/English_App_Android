@@ -2,7 +2,11 @@ package com.example.english_app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.Manifest;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.net.Uri;
+import android.content.pm.PackageManager;
 import android.os.CountDownTimer;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -18,6 +22,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 import android.widget.TextView;
+import androidx.activity.OnBackPressedCallback;
 import com.example.english_app.api.AuthApi;
 import com.example.english_app.api.HomeApi;
 import com.example.english_app.api.AuthRepository;
@@ -52,9 +57,14 @@ public class ProfileUiActivity extends UserSessionActivity {
     private final List<HomeApi.Topic> preferenceTopics = new ArrayList<>();
     private final List<CheckBox> preferenceTopicChecks = new ArrayList<>();
     private int page;
+    private static final int REQUEST_REMINDER_NOTIFICATIONS = 821;
+    private boolean pendingEnableReminders;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { navigateBack(); }
+        });
         getWindow().setStatusBarColor(0xff151932);
         getWindow().setNavigationBarColor(0xff151932);
         page = state == null ? position(getIntent().getStringExtra(EXTRA_SCREEN))
@@ -99,7 +109,7 @@ public class ProfileUiActivity extends UserSessionActivity {
                 R.id.pfTopic3, R.id.pfTopic4, R.id.pfTopic5, R.id.pfTopic6, R.id.pfTopic7 };
             for (int id : oldTopicViews) findViewById(id).setVisibility(View.GONE);
         }
-        bind(R.id.pfBack, this::onBackPressed);
+        bind(R.id.pfBack, this::navigateBack);
         bind(R.id.pfOpenPreferences, () -> go("preferences"));
         bind(R.id.pfOpenAccount, () -> go("account_settings"));
         bind(R.id.pfOpenEditName, () -> go("profile_edit"));
@@ -108,14 +118,15 @@ public class ProfileUiActivity extends UserSessionActivity {
         bind(R.id.pfLogout, () -> StateScreensActivity.open(this, "profile_logout_confirm"));
         bind(R.id.pfOpenChangePassword, () -> go("change_password"));
         bind(R.id.pfOpenSessions, () -> go("active_sessions"));
+        bind(R.id.pfOpenDeleteAccount, this::openAccountDeletion);
         bind(R.id.pfOpenRevoke, () -> go("sessions_revoke_confirm"));
         bind(R.id.pfCancelRevoke, () -> go("active_sessions"));
         bind(R.id.pfVerifyEmail, this::startEmailVerification);
+        bind(R.id.pfChangeEmail, this::showContactChangeForm);
 
         bind(R.id.pfSaveName, this::saveProfileDisplayName);
         bind(R.id.pfSavePreferences, this::savePreferences);
-        bind(R.id.pfSaveNotify, () ->
-            info("Tùy chọn thông báo chưa được lưu hoặc kích hoạt."));
+        bind(R.id.pfSaveNotify, this::saveReminderSettings);
         bind(R.id.pfChangePwd, () -> {
             EditText oldPassword = findViewById(R.id.pfOldPwd);
             EditText newPassword = findViewById(R.id.pfNewPwd);
@@ -158,7 +169,124 @@ public class ProfileUiActivity extends UserSessionActivity {
         animateEntrance();
         if (page == PAGE_PROFILE || page == PAGE_PROFILE_EDIT || page == position("account_settings")) loadAccount();
         if (page == PAGE_PREFERENCES) loadPreferences();
+        if (page == position("notification_settings")) loadReminderSettings();
         if (page == position("active_sessions")) loadSessions();
+    }
+
+    private void loadReminderSettings() {
+        CheckBox enabled = findViewById(R.id.pfEnableNotify);
+        TextView status = findViewById(R.id.pfNotifyStatus);
+        if (status != null) status.setText("Đang tải cài đặt nhắc ôn…");
+        AuthRepository.get(this).reviewReminderPreferences(new AuthRepository.Result<com.google.gson.JsonObject>() {
+            @Override public void success(com.google.gson.JsonObject response) {
+                if (isFinishing() || page != position("notification_settings")) return;
+                boolean isEnabled = response.has("enabled") && !response.get("enabled").isJsonNull()
+                    && response.get("enabled").getAsBoolean();
+                enabled.setChecked(isEnabled);
+                ReviewReminderScheduler.setEnabled(ProfileUiActivity.this, isEnabled);
+                if (isEnabled) scheduleCurrentReminders(status, "Đã bật nhắc ôn lúc 9:00 vào ngày đến hạn.");
+                else if (status != null) status.setText("Nhắc ôn đang tắt.");
+            }
+            @Override public void failure(String code, String message) {
+                if (isFinishing() || page != position("notification_settings")) return;
+                enabled.setChecked(ReviewReminderScheduler.isEnabled(ProfileUiActivity.this));
+                if (status != null) status.setText(message == null
+                    ? "Không tải được cài đặt nhắc ôn. Thử tải lại màn hình." : message);
+            }
+        });
+    }
+
+    private void saveReminderSettings() {
+        CheckBox enabled = findViewById(R.id.pfEnableNotify);
+        boolean requestedState = enabled != null && enabled.isChecked();
+        if (requestedState && !hasReminderNotificationPermission()) {
+            pendingEnableReminders = true;
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS},
+                    REQUEST_REMINDER_NOTIFICATIONS);
+            } else {
+                pendingEnableReminders = false;
+                info("Hãy bật quyền thông báo trong cài đặt Android.");
+            }
+            return;
+        }
+        persistReminderPreference(requestedState);
+    }
+
+    private boolean hasReminderNotificationPermission() {
+        return android.os.Build.VERSION.SDK_INT < 33
+            || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQUEST_REMINDER_NOTIFICATIONS || !pendingEnableReminders) return;
+        pendingEnableReminders = false;
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            persistReminderPreference(true);
+        } else {
+            CheckBox enabled = findViewById(R.id.pfEnableNotify);
+            if (enabled != null) enabled.setChecked(ReviewReminderScheduler.isEnabled(this));
+            setReminderStatus("Chưa lưu: cần cấp quyền thông báo để bật nhắc ôn.");
+        }
+    }
+
+    private void persistReminderPreference(boolean enabled) {
+        Button save = findViewById(R.id.pfSaveNotify);
+        TextView status = findViewById(R.id.pfNotifyStatus);
+        if (save != null) { save.setEnabled(false); save.setText("Đang lưu…"); }
+        if (status != null) status.setText("Đang lưu cài đặt nhắc ôn…");
+        AuthRepository.get(this).updateReviewReminderPreference(enabled,
+            new AuthRepository.Result<com.google.gson.JsonObject>() {
+                @Override public void success(com.google.gson.JsonObject response) {
+                    if (isFinishing() || page != position("notification_settings")) return;
+                    resetReminderSaveButton();
+                    ReviewReminderScheduler.setEnabled(ProfileUiActivity.this, enabled);
+                    if (enabled) scheduleCurrentReminders(status,
+                        "Đã lưu. Nhắc ôn sẽ gửi lúc 9:00 vào ngày đến hạn.");
+                    else if (status != null) status.setText("Đã lưu. Nhắc ôn đang tắt.");
+                }
+                @Override public void failure(String code, String message) {
+                    if (isFinishing() || page != position("notification_settings")) return;
+                    resetReminderSaveButton();
+                    CheckBox checkBox = findViewById(R.id.pfEnableNotify);
+                    if (checkBox != null) checkBox.setChecked(ReviewReminderScheduler.isEnabled(ProfileUiActivity.this));
+                    if (status != null) status.setText(message == null
+                        ? "Không lưu được cài đặt. Hãy thử lại." : message);
+                }
+            });
+    }
+
+    private void scheduleCurrentReminders(TextView status, String successMessage) {
+        if (!hasReminderNotificationPermission()) {
+            if (status != null) status.setText("Đã bật trên tài khoản. Hãy cấp quyền thông báo Android để nhận nhắc ôn.");
+            return;
+        }
+        AuthRepository.get(this).reviewMilestones(new AuthRepository.Result<com.google.gson.JsonObject>() {
+            @Override public void success(com.google.gson.JsonObject response) {
+                if (isFinishing() || page != position("notification_settings")) return;
+                com.google.gson.JsonElement rawItems = response.get("items");
+                com.google.gson.JsonArray items = rawItems != null && rawItems.isJsonArray()
+                    ? rawItems.getAsJsonArray() : new com.google.gson.JsonArray();
+                ReviewReminderScheduler.schedule(ProfileUiActivity.this, items);
+                if (status != null) status.setText(items.isEmpty()
+                    ? successMessage + " Hiện chưa có mốc ôn cần nhắc." : successMessage);
+            }
+            @Override public void failure(String code, String message) {
+                if (!isFinishing() && page == position("notification_settings") && status != null)
+                    status.setText("Đã lưu cài đặt, nhưng chưa tải được lịch mốc ôn để đặt thông báo.");
+            }
+        });
+    }
+
+    private void resetReminderSaveButton() {
+        Button save = findViewById(R.id.pfSaveNotify);
+        if (save != null) { save.setEnabled(true); save.setText("Lưu →"); }
+    }
+
+    private void setReminderStatus(String text) {
+        TextView status = findViewById(R.id.pfNotifyStatus);
+        if (status != null) status.setText(text);
     }
 
     private void loadSessions() {
@@ -211,7 +339,7 @@ public class ProfileUiActivity extends UserSessionActivity {
         TextView title = new TextView(this);
         title.setText((session.is_current ? "Phiên hiện tại · " : "")
             + safe(session.device_label, "Thiết bị") + " · " + safe(session.platform, "platform"));
-        title.setTextColor(getColor(R.color.pf_text)); title.setTextSize(15); title.setTypeface(null, 1);
+        title.setTextColor(getColor(R.color.pf_text)); title.setTextSize(15); title.setTypeface(null, android.graphics.Typeface.BOLD);
         card.addView(title);
         TextView details = new TextView(this);
         details.setText("Đăng nhập: " + safe(session.created_at, "—")
@@ -449,6 +577,17 @@ public class ProfileUiActivity extends UserSessionActivity {
         });
     }
 
+    private void openAccountDeletion() {
+        Uri deletionPage = Uri.parse(BuildConfig.API_BASE_URL).buildUpon()
+            .path("/delete-account.html").clearQuery().fragment(null).build();
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, deletionPage));
+        } catch (ActivityNotFoundException unavailable) {
+            Toast.makeText(this, "Không tìm thấy trình duyệt để mở trang xóa tài khoản.",
+                Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void bindEmailVerification(UserApi.Contact contact) {
         TextView status = findViewById(R.id.pfEmailVerificationStatus);
         Button verify = findViewById(R.id.pfVerifyEmail);
@@ -477,7 +616,7 @@ public class ProfileUiActivity extends UserSessionActivity {
                     info("Máy chủ trả về mã xác minh không hợp lệ.");
                     return;
                 }
-                showVerificationDialog(challenge);
+                showVerificationDialog(challenge, false);
             }
             @Override public void failure(String code, String message) {
                 if (isFinishing()) return;
@@ -495,7 +634,69 @@ public class ProfileUiActivity extends UserSessionActivity {
         button.setText("Xác minh email");
     }
 
-    private void showVerificationDialog(UserApi.EmailOtpChallenge challenge) {
+    private void showContactChangeForm() {
+        EditText email = new EditText(this);
+        email.setHint("Gmail mới");
+        email.setSingleLine(true);
+        email.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText password = new EditText(this);
+        password.setHint("Mật khẩu hiện tại");
+        password.setSingleLine(true);
+        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(24), dp(8), dp(24), 0);
+        form.addView(email);
+        form.addView(password);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle(R.string.change_gmail)
+            .setMessage("Mã sẽ được gửi đến Gmail mới. Gmail hiện tại vẫn dùng được đến khi xác minh xong.")
+            .setView(form)
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Gửi mã", null)
+            .create();
+        dialog.setOnShowListener(ignored -> {
+            Button send = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            send.setOnClickListener(view -> {
+                String candidate = email.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+                if (!candidate.matches("[^\\s@]+@gmail\\.com")) {
+                    email.setError("Nhập địa chỉ Gmail hợp lệ.");
+                    return;
+                }
+                if (password.length() == 0) {
+                    password.setError("Nhập mật khẩu hiện tại.");
+                    return;
+                }
+                send.setEnabled(false);
+                AuthRepository.get(this).startContactChange(candidate, password.getText().toString(),
+                    new AuthRepository.Result<UserApi.EmailOtpChallenge>() {
+                        @Override public void success(UserApi.EmailOtpChallenge challenge) {
+                            if (isFinishing() || !dialog.isShowing()) return;
+                            send.setEnabled(true);
+                            if (challenge == null || challenge.challenge_id == null
+                                    || !"email_otp".equals(challenge.verification_method)) {
+                                email.setError("Máy chủ chưa hỗ trợ đổi Gmail bằng OTP.");
+                                return;
+                            }
+                            password.setText("");
+                            dialog.dismiss();
+                            showVerificationDialog(challenge, true);
+                        }
+
+                        @Override public void failure(String code, String message) {
+                            if (isFinishing() || !dialog.isShowing()) return;
+                            send.setEnabled(true);
+                            if ("INVALID_CREDENTIALS".equals(code)) password.setError(message);
+                            else email.setError(message == null ? "Không gửi được mã đổi Gmail." : message);
+                        }
+                    });
+            });
+        });
+        dialog.show();
+    }
+
+    private void showVerificationDialog(UserApi.EmailOtpChallenge challenge, boolean contactChange) {
         EditText codeField = new EditText(this);
         codeField.setHint("Nhập mã 6 chữ số");
         codeField.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
@@ -518,8 +719,8 @@ public class ProfileUiActivity extends UserSessionActivity {
         content.addView(resendButton, new LinearLayout.LayoutParams(-1, dp(48)));
 
         AlertDialog dialog = new AlertDialog.Builder(this)
-            .setTitle("Xác minh email")
-            .setMessage("Đã gửi mã đến " + safe(challenge.masked_email, "email của bạn"))
+            .setTitle(contactChange ? "Xác minh Gmail mới" : "Xác minh email")
+            .setMessage("Mã sẽ được gửi đến " + safe(challenge.masked_email, "email của bạn"))
             .setView(content)
             .setNegativeButton("Để sau", null)
             .setPositiveButton("Xác minh", null)
@@ -555,7 +756,7 @@ public class ProfileUiActivity extends UserSessionActivity {
                         challenge.challenge_id = updated.challenge_id;
                     }
                     codeField.setText("");
-                    resendStatus.setText("Đã gửi lại mã đến "
+                    resendStatus.setText("Đã yêu cầu gửi lại mã đến "
                         + safe(updated == null ? null : updated.masked_email, "email của bạn"));
                     startResendTimer.run();
                 }
@@ -566,7 +767,8 @@ public class ProfileUiActivity extends UserSessionActivity {
                     resendButton.setText("Gửi lại mã");
                 }
             };
-            AuthRepository.get(this).resendEmailVerification(challenge.challenge_id, result);
+            if (contactChange) AuthRepository.get(this).resendContactChange(challenge.challenge_id, result);
+            else AuthRepository.get(this).resendEmailVerification(challenge.challenge_id, result);
         });
         dialog.setOnShowListener(ignored -> {
             startResendTimer.run();
@@ -580,6 +782,15 @@ public class ProfileUiActivity extends UserSessionActivity {
                 verifyButton.setEnabled(false);
                 AuthRepository.Result<UserApi.EmailVerificationResult> result = new AuthRepository.Result<UserApi.EmailVerificationResult>() {
                     @Override public void success(UserApi.EmailVerificationResult response) {
+                        if (contactChange && response != null && response.verified) {
+                            AuthRepository.get(ProfileUiActivity.this).clearSession();
+                            if (isFinishing()) return;
+                            dialog.dismiss();
+                            Toast.makeText(ProfileUiActivity.this, "Đã đổi Gmail. Vui lòng đăng nhập lại.",
+                                Toast.LENGTH_LONG).show();
+                            goLogin();
+                            return;
+                        }
                         if (isFinishing() || !dialog.isShowing()) return;
                         verifyButton.setEnabled(true);
                         if (response == null || !response.verified) {
@@ -596,7 +807,8 @@ public class ProfileUiActivity extends UserSessionActivity {
                         codeField.setError(message);
                     }
                 };
-                AuthRepository.get(this).verifyEmail(challenge.challenge_id, code, result);
+                if (contactChange) AuthRepository.get(this).verifyContactChange(challenge.challenge_id, code, result);
+                else AuthRepository.get(this).verifyEmail(challenge.challenge_id, code, result);
             });
         });
         dialog.show();
@@ -698,13 +910,13 @@ public class ProfileUiActivity extends UserSessionActivity {
         }
     }
 
-    @Override public void onBackPressed() {
+    private void navigateBack() {
         if (page == position("sessions_revoke_confirm")) go("active_sessions");
         else if (page == position("change_password") || page == position("active_sessions")) {
             go("account_settings");
         }
         else if (page == position("password_changed")) goLogin();
         else if (page != PAGE_PROFILE) go("profile");
-        else super.onBackPressed();
+        else finish();
     }
 }

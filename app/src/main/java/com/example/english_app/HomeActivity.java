@@ -1,6 +1,7 @@
 package com.example.english_app;
 
 import android.content.Intent;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
@@ -9,7 +10,10 @@ import android.widget.TextView;
 import android.widget.LinearLayout;
 import com.example.english_app.api.HomeApi;
 import com.example.english_app.api.AuthRepository;
+import com.example.english_app.api.LearningAttemptStore;
 import com.example.english_app.api.UserApi;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,6 +48,55 @@ public class HomeActivity extends UserSessionActivity {
         super.onResume();
         loadGreeting();
         loadHomePreferences();
+        loadHomeProgress();
+        loadHomeReviewStatus();
+    }
+
+    private void loadHomeProgress() {
+        TextView streak = findViewById(R.id.tvStreak);
+        AuthRepository.get(this).progressSummary(new AuthRepository.Result<JsonObject>() {
+            @Override public void success(JsonObject response) {
+                if (isFinishing()) return;
+                String days = stringValue(response, "streak_days");
+                streak.setText("🔥  " + (days == null ? "0" : days) + " ngày học liên tục");
+            }
+            @Override public void failure(String code, String message) {
+                if (!isFinishing()) streak.setText("Chuỗi ngày học chưa tải được.");
+            }
+        });
+    }
+
+    private void loadHomeReviewStatus() {
+        AuthRepository.get(this).reviewMilestones(new AuthRepository.Result<JsonObject>() {
+            @Override public void success(JsonObject response) {
+                JsonElement items = response.get("items");
+                com.google.gson.JsonArray milestones = items != null && items.isJsonArray()
+                    ? items.getAsJsonArray() : new com.google.gson.JsonArray();
+                int dueToday = 0;
+                for (JsonElement item : milestones) {
+                    if (item != null && item.isJsonObject()
+                        && "due_today".equals(stringValue(item.getAsJsonObject(), "status"))) dueToday++;
+                }
+                if (ReviewReminderScheduler.isEnabled(HomeActivity.this)) {
+                    ReviewReminderScheduler.schedule(HomeActivity.this, milestones);
+                }
+                if (isFinishing()) return;
+                TextView summary = findViewById(R.id.tvReviewSummary);
+                TextView description = findViewById(R.id.tvReviewDescription);
+                TextView action = findViewById(R.id.btnReview);
+                summary.setText(dueToday == 0 ? "Hôm nay chưa có mốc ôn" : "Có " + dueToday + " mốc ôn đến hạn");
+                description.setText(dueToday == 0
+                    ? "Lịch ôn sắp tới sẽ được cập nhật theo tiến độ học của bạn."
+                    : "Mở lịch ôn để tiếp tục các bài đã đến hạn.");
+                action.setText(dueToday == 0 ? "Xem lịch ôn  →" : "Ôn tập ngay  →");
+            }
+            @Override public void failure(String code, String message) {
+                if (isFinishing()) return;
+                ((TextView) findViewById(R.id.tvReviewSummary)).setText("Chưa tải được lịch ôn");
+                ((TextView) findViewById(R.id.tvReviewDescription)).setText("Kiểm tra kết nối rồi mở lịch ôn để thử lại.");
+                ((TextView) findViewById(R.id.btnReview)).setText("Thử mở lịch ôn  →");
+            }
+        });
     }
     private void loadGreeting() {
         TextView greeting = findViewById(R.id.tvHomeGreeting);
@@ -158,11 +211,15 @@ public class HomeActivity extends UserSessionActivity {
         homeLessonsByTopic.clear();
         ((LinearLayout) findViewById(R.id.topicJourneysContainer)).removeAllViews();
         LinkedHashMap<String, LinkedHashMap<String, HomeApi.LessonSummary>> collected = new LinkedHashMap<>();
-        for (String topicId : preferences.topic_ids) collected.put(topicId, new LinkedHashMap<>());
+        List<String> browseTopicIds = new ArrayList<>(preferences.topic_ids);
+        for (String topicId : homeTopicLabels.keySet()) {
+            if (!browseTopicIds.contains(topicId)) browseTopicIds.add(topicId);
+        }
+        for (String topicId : browseTopicIds) collected.put(topicId, new LinkedHashMap<>());
         status.setText("Đang tải bài học…");
         String bandId = bandIds.containsKey(preferences.band)
             ? bandIds.get(preferences.band) : preferences.band;
-        loadLessonsForTopics(bandId, preferences.topic_ids, 0,
+        loadLessonsForTopics(bandId, browseTopicIds, 0,
             collected, null);
     }
 
@@ -214,22 +271,40 @@ public class HomeActivity extends UserSessionActivity {
         homeLessons.clear();
         homeLessonsByTopic.clear();
 
-        for (String topicId : selectedTopicIds) {
+        List<String> displayTopicIds = new ArrayList<>(selectedTopicIds);
+        for (String topicId : homeTopicLabels.keySet()) {
+            if (!displayTopicIds.contains(topicId)) displayTopicIds.add(topicId);
+        }
+        int completedSuggestions = 0;
+        for (String topicId : displayTopicIds) {
             LinkedHashMap<String, HomeApi.LessonSummary> topicResult = collected.get(topicId);
             List<HomeApi.LessonSummary> topicLessons = new ArrayList<>();
+            List<HomeApi.LessonSummary> journeyLessons = new ArrayList<>();
             if (topicResult != null) {
                 for (HomeApi.LessonSummary lesson : topicResult.values()) {
                     if (lesson == null || lesson.content_id == null || lesson.content_id.trim().isEmpty()) continue;
+                    journeyLessons.add(lesson);
+                    if ("completed".equals(lesson.status)) {
+                        completedSuggestions++;
+                        continue;
+                    }
                     topicLessons.add(lesson);
-                    homeLessons.add(lesson);
                 }
             }
-            homeLessonsByTopic.put(topicId, topicLessons);
+            topicLessons.sort((first, second) -> Integer.compare(
+                lessonPriority(first), lessonPriority(second)));
+            homeLessons.addAll(topicLessons);
+            journeyLessons.sort((first, second) -> Integer.compare(
+                lessonPriority(first), lessonPriority(second)));
+            homeLessonsByTopic.put(topicId, journeyLessons);
         }
+        homeLessons.sort((first, second) -> Integer.compare(
+            lessonPriority(first), lessonPriority(second)));
 
         if (homeLessons.isEmpty()) {
-            status.setText(lastError == null
-                ? "Chưa có bài học cho band và chủ đề đã chọn." : lastError);
+            status.setText(completedSuggestions > 0
+                ? "Bạn đã hoàn thành các bài gợi ý hiện có. Bài chưa học sẽ hiện ở đây khi có nội dung mới."
+                : lastError == null ? "Chưa có bài học cho band và chủ đề đã chọn." : lastError);
         } else {
             status.setText("Chạm vào bài học để xem nội dung và nghe audio.");
         }
@@ -238,8 +313,11 @@ public class HomeActivity extends UserSessionActivity {
             HomeApi.LessonSummary lesson = homeLessons.get(lessonIndex);
             TextView row = new TextView(HomeActivity.this);
             String title = lesson.title == null ? "Bài học" : lesson.title;
+            String learnerStatus = lesson.status == null ? "not_started" : lesson.status;
+            String statusLabel = "completed".equals(learnerStatus) ? "Đã hoàn thành"
+                : "in_progress".equals(learnerStatus) ? "Đang học" : "Chưa bắt đầu";
             row.setText(title + "\n" + lesson.band + " · " + lesson.topic
-                + (lesson.has_audio ? " · Có audio" : ""));
+                + (lesson.has_audio ? " · Có audio" : "") + "\n" + statusLabel);
             row.setTextColor(0xfff7f8ff);
             row.setTextSize(15);
             row.setPadding(dp(16), dp(14), dp(16), dp(14));
@@ -255,10 +333,18 @@ public class HomeActivity extends UserSessionActivity {
         renderTopicJourneys();
     }
 
+    private int lessonPriority(HomeApi.LessonSummary lesson) {
+        return lesson != null && "in_progress".equals(lesson.status) ? 0 : 1;
+    }
+
     private void renderTopicJourneys() {
         LinearLayout container = findViewById(R.id.topicJourneysContainer);
         container.removeAllViews();
-        for (String topicId : selectedTopicIds) {
+        List<String> displayTopicIds = new ArrayList<>(selectedTopicIds);
+        for (String topicId : homeTopicLabels.keySet()) {
+            if (!displayTopicIds.contains(topicId)) displayTopicIds.add(topicId);
+        }
+        for (String topicId : displayTopicIds) {
             List<HomeApi.LessonSummary> lessons = homeLessonsByTopic.get(topicId);
             renderTopicJourney(container, topicId, lessons == null ? new ArrayList<>() : lessons);
         }
@@ -291,9 +377,17 @@ public class HomeActivity extends UserSessionActivity {
         section.addView(title, titleParams);
 
         TextView description = new TextView(this);
+        boolean hasAvailableLesson = false;
+        for (HomeApi.LessonSummary lesson : lessons) {
+            if (!"completed".equals(lesson.status)) {
+                hasAvailableLesson = true;
+                break;
+            }
+        }
         description.setText(lessons.isEmpty()
-            ? "Chưa có bài học phù hợp cho chủ đề này."
-            : "① Từ vựng  •  ② Nghe và viết");
+            ? "Chưa có bài học được xuất bản cho chủ đề này."
+            : hasAvailableLesson ? "① Từ vựng  •  ② Nghe và viết"
+            : "Bạn đã hoàn thành bài học hiện có. Bài mới sẽ xuất hiện khi được bổ sung.");
         description.setTextColor(0xffb8c4e1);
         description.setTextSize(13);
         LinearLayout.LayoutParams descriptionParams = new LinearLayout.LayoutParams(
@@ -301,22 +395,119 @@ public class HomeActivity extends UserSessionActivity {
         descriptionParams.topMargin = dp(5);
         section.addView(description, descriptionParams);
 
+        HomeApi.LessonSummary selectedLesson = journeyLesson(lessons);
+        boolean isCompleted = selectedLesson != null && "completed".equals(selectedLesson.status);
+        TextView journeyStatus = new TextView(this);
+        if (selectedLesson == null) {
+            journeyStatus.setVisibility(View.GONE);
+        } else if (isCompleted) {
+            setJourneyStatus(journeyStatus, "✓  ĐÃ HOÀN THÀNH · 2/2 BƯỚC", 0xff75e5c2);
+        } else if ("in_progress".equals(selectedLesson.status)) {
+            setJourneyStatus(journeyStatus, "ĐANG TẢI TIẾN ĐỘ HỌC", 0xfff9ca58);
+        } else {
+            setJourneyStatus(journeyStatus, "SẴN SÀNG BẮT ĐẦU · 0/2 BƯỚC", 0xffc4cde8);
+        }
+        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        statusParams.topMargin = dp(10);
+        section.addView(journeyStatus, statusParams);
+
         LearningPathView path = new LearningPathView(this);
         path.setLessonCount(2);
         path.setLessonAvailable(!lessons.isEmpty());
-        boolean vocabularyDone = LearningProgress.isVocabularyDone(this, topicId);
-        boolean listeningDone = LearningProgress.isListeningWritingDone(this, topicId);
-        path.setFirstLessonCompleted(vocabularyDone);
-        path.setSecondLessonCompleted(listeningDone);
-        path.setContentDescription("Lộ trình " + title.getText() + ". Chặng 1 từ vựng"
-            + (vocabularyDone ? " đã hoàn thành" : " đang mở")
-            + "; chặng 2 nghe và viết" + (vocabularyDone ? " đã mở" : " đang khóa"));
+        path.setFirstLessonCompleted(isCompleted);
+        path.setSecondLessonCompleted(isCompleted);
+        path.setContentDescription("Lộ trình " + title.getText() + ". Có "
+            + lessons.size() + " bài học, " + (isCompleted
+                ? "đã hoàn thành cả 2 bước" : "đang ở bước từ vựng"));
         path.setOnLessonClickListener(stage -> openPathStage(topicId, lessons, stage));
         LinearLayout.LayoutParams pathParams = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(320));
         pathParams.topMargin = dp(6);
         section.addView(path, pathParams);
+        if (selectedLesson != null && !isCompleted) {
+            String attemptId = new LearningAttemptStore(this).attempt(selectedLesson.content_id);
+            if (attemptId != null) {
+                path.setLessonAvailable(false);
+                AuthRepository.get(this).learningAttempt(selectedLesson.content_id, attemptId,
+                    new AuthRepository.Result<JsonObject>() {
+                        @Override public void success(JsonObject response) {
+                            if (!isFinishing()) updateJourneyState(path, journeyStatus, response);
+                        }
+                        @Override public void failure(String code, String message) {
+                            if (!isFinishing()) {
+                                path.setLessonAvailable(true);
+                                setJourneyStatus(journeyStatus,
+                                    "CHƯA HOÀN THÀNH · CHẠM ĐỂ TIẾP TỤC", 0xfff9ca58);
+                            }
+                        }
+                    });
+            } else if ("in_progress".equals(selectedLesson.status)) {
+                path.setLessonAvailable(false);
+                AuthRepository.get(this).startLearningAttempt(selectedLesson.content_id,
+                    new AuthRepository.Result<JsonObject>() {
+                        @Override public void success(JsonObject response) {
+                            if (isFinishing()) return;
+                            String resumedAttemptId = stringValue(response, "attempt_id");
+                            if (resumedAttemptId != null) {
+                                new LearningAttemptStore(HomeActivity.this)
+                                    .saveAttempt(selectedLesson.content_id, resumedAttemptId);
+                            }
+                            updateJourneyState(path, journeyStatus, response);
+                        }
+                        @Override public void failure(String code, String message) {
+                            if (!isFinishing()) {
+                                path.setLessonAvailable(true);
+                                setJourneyStatus(journeyStatus,
+                                    "CHƯA HOÀN THÀNH · CHẠM ĐỂ TIẾP TỤC", 0xfff9ca58);
+                            }
+                        }
+                    });
+            }
+        }
         animateEntry(section, 0);
+    }
+
+    private void updateJourneyState(LearningPathView path, TextView statusView, JsonObject attempt) {
+        JsonObject progress = attempt.has("progress") && attempt.get("progress").isJsonObject()
+            ? attempt.getAsJsonObject("progress") : new JsonObject();
+        boolean vocabularyDone = progress.has("vocabulary_completed")
+            && progress.get("vocabulary_completed").getAsBoolean();
+        boolean lessonDone = "completed".equals(stringValue(attempt, "status"));
+        path.setFirstLessonCompleted(vocabularyDone || lessonDone);
+        path.setSecondLessonCompleted(lessonDone);
+        path.setLessonAvailable(true);
+        if (lessonDone) {
+            setJourneyStatus(statusView, "✓  ĐÃ HOÀN THÀNH · 2/2 BƯỚC", 0xff75e5c2);
+        } else if (vocabularyDone) {
+            setJourneyStatus(statusView, "ĐANG HỌC · 1/2 BƯỚC", 0xfff9ca58);
+        } else {
+            setJourneyStatus(statusView, "ĐANG HỌC · 0/2 BƯỚC", 0xfff9ca58);
+        }
+    }
+
+    private void setJourneyStatus(TextView view, String label, int textColor) {
+        view.setText(label);
+        view.setTextColor(textColor);
+        view.setTextSize(11);
+        view.setTypeface(null, android.graphics.Typeface.BOLD);
+        view.setPadding(dp(11), dp(7), dp(11), dp(7));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(textColor == 0xff75e5c2 ? 0x263fe0b4 : 0x263f5b9b);
+        background.setCornerRadius(dp(18));
+        view.setBackground(background);
+    }
+
+    private HomeApi.LessonSummary journeyLesson(List<HomeApi.LessonSummary> lessons) {
+        if (lessons.isEmpty()) return null;
+        for (HomeApi.LessonSummary lesson : lessons) {
+            if (!"completed".equals(lesson.status)) return lesson;
+        }
+        return lessons.get(lessons.size() - 1);
+    }
+
+    private String stringValue(JsonObject object, String key) {
+        return object.has(key) && !object.get(key).isJsonNull() ? object.get(key).getAsString() : null;
     }
 
     private void animateEntry(View view, int index) {
@@ -349,14 +540,42 @@ public class HomeActivity extends UserSessionActivity {
     }
 
     private void openPathStage(String topicId, List<HomeApi.LessonSummary> lessons, int stage) {
-        if (lessons.isEmpty()) return;
+        HomeApi.LessonSummary lesson = journeyLesson(lessons);
+        if (lesson == null) return;
         if (stage == 0) {
-            openLesson(lessons.get(0), topicId);
-        } else if (stage == 1 && LearningProgress.isVocabularyDone(this, topicId)) {
-            Intent intent = new Intent(this, ListeningActivity.class);
-            intent.putExtra(LearningProgress.EXTRA_TOPIC_ID, topicId);
-            startActivity(intent);
+            openLesson(lesson, topicId);
+            return;
         }
+        AuthRepository.get(this).startLearningAttempt(lesson.content_id,
+            new AuthRepository.Result<JsonObject>() {
+                @Override public void success(JsonObject attempt) {
+                    if (isFinishing()) return;
+                    String attemptId = stringValue(attempt, "attempt_id");
+                    if (attemptId == null) return;
+                    new LearningAttemptStore(HomeActivity.this).saveAttempt(lesson.content_id, attemptId);
+                    JsonObject snapshot = attempt.has("lesson") && attempt.get("lesson").isJsonObject()
+                        ? attempt.getAsJsonObject("lesson") : new JsonObject();
+                    String step = stringValue(attempt, "current_step");
+                    JsonObject progress = attempt.has("progress") && attempt.get("progress").isJsonObject()
+                        ? attempt.getAsJsonObject("progress") : new JsonObject();
+                    boolean vocabularyDone = progress.has("vocabulary_completed")
+                        && progress.get("vocabulary_completed").getAsBoolean();
+                    Class<?> target = !vocabularyDone ? VocabularyActivity.class
+                        : "writing".equals(step) ? WritingActivity.class
+                        : "completed".equals(step) ? LessonCompleteActivity.class : ListeningActivity.class;
+                    Intent intent = new Intent(HomeActivity.this, target);
+                    intent.putExtra(LessonDetailActivity.EXTRA_CONTENT_ID, lesson.content_id);
+                    intent.putExtra(LessonDetailActivity.EXTRA_ATTEMPT_ID, attemptId);
+                    intent.putExtra(LessonDetailActivity.EXTRA_LESSON_JSON, snapshot.toString());
+                    if (topicId != null) intent.putExtra(LearningProgress.EXTRA_TOPIC_ID, topicId);
+                    startActivity(intent);
+                }
+                @Override public void failure(String code, String message) {
+                    android.widget.Toast.makeText(HomeActivity.this,
+                        message == null ? "Chưa mở được bước nghe và viết." : message,
+                        android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
     }
 
     private int dp(float value) {

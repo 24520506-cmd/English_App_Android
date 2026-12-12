@@ -15,11 +15,13 @@ import com.example.english_app.api.UserApi;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 public class HomeActivity extends UserSessionActivity {
+    private static final int MAX_SUGGESTED_LESSONS = 2;
     private final long delay = 130L, duration = 350L;
     private final List<HomeApi.LessonSummary> homeLessons = new ArrayList<>();
     private final LinkedHashMap<String, List<HomeApi.LessonSummary>> homeLessonsByTopic = new LinkedHashMap<>();
@@ -79,6 +81,7 @@ public class HomeActivity extends UserSessionActivity {
                 }
                 if (ReviewReminderScheduler.isEnabled(HomeActivity.this)) {
                     ReviewReminderScheduler.schedule(HomeActivity.this, milestones);
+                    ReviewReminderScheduler.requestPermissionIfNeeded(HomeActivity.this, milestones);
                 }
                 if (isFinishing()) return;
                 TextView summary = findViewById(R.id.tvReviewSummary);
@@ -88,7 +91,7 @@ public class HomeActivity extends UserSessionActivity {
                 description.setText(dueToday == 0
                     ? "Lịch ôn sắp tới sẽ được cập nhật theo tiến độ học của bạn."
                     : "Mở lịch ôn để tiếp tục các bài đã đến hạn.");
-                action.setText(dueToday == 0 ? "Xem lịch ôn  →" : "Ôn tập ngay  →");
+                action.setText("Mở ôn tập  →");
             }
             @Override public void failure(String code, String message) {
                 if (isFinishing()) return;
@@ -211,10 +214,7 @@ public class HomeActivity extends UserSessionActivity {
         homeLessonsByTopic.clear();
         ((LinearLayout) findViewById(R.id.topicJourneysContainer)).removeAllViews();
         LinkedHashMap<String, LinkedHashMap<String, HomeApi.LessonSummary>> collected = new LinkedHashMap<>();
-        List<String> browseTopicIds = new ArrayList<>(preferences.topic_ids);
-        for (String topicId : homeTopicLabels.keySet()) {
-            if (!browseTopicIds.contains(topicId)) browseTopicIds.add(topicId);
-        }
+        List<String> browseTopicIds = new ArrayList<>(selectedTopicIds);
         for (String topicId : browseTopicIds) collected.put(topicId, new LinkedHashMap<>());
         status.setText("Đang tải bài học…");
         String bandId = bandIds.containsKey(preferences.band)
@@ -246,6 +246,7 @@ public class HomeActivity extends UserSessionActivity {
                         for (HomeApi.LessonSummary lesson : lessons) {
                             if (lesson == null) continue;
                             if (lesson.topic_id == null) lesson.topic_id = topicId;
+                            if (!topicId.equals(lesson.topic_id)) continue;
                             String key = lesson.content_id != null ? lesson.content_id
                                 : lesson.lesson_id != null ? lesson.lesson_id
                                 : topicId + "_" + position;
@@ -271,14 +272,9 @@ public class HomeActivity extends UserSessionActivity {
         homeLessons.clear();
         homeLessonsByTopic.clear();
 
-        List<String> displayTopicIds = new ArrayList<>(selectedTopicIds);
-        for (String topicId : homeTopicLabels.keySet()) {
-            if (!displayTopicIds.contains(topicId)) displayTopicIds.add(topicId);
-        }
         int completedSuggestions = 0;
-        for (String topicId : displayTopicIds) {
+        for (String topicId : selectedTopicIds) {
             LinkedHashMap<String, HomeApi.LessonSummary> topicResult = collected.get(topicId);
-            List<HomeApi.LessonSummary> topicLessons = new ArrayList<>();
             List<HomeApi.LessonSummary> journeyLessons = new ArrayList<>();
             if (topicResult != null) {
                 for (HomeApi.LessonSummary lesson : topicResult.values()) {
@@ -288,18 +284,19 @@ public class HomeActivity extends UserSessionActivity {
                         completedSuggestions++;
                         continue;
                     }
-                    topicLessons.add(lesson);
+                    homeLessons.add(lesson);
                 }
             }
-            topicLessons.sort((first, second) -> Integer.compare(
-                lessonPriority(first), lessonPriority(second)));
-            homeLessons.addAll(topicLessons);
             journeyLessons.sort((first, second) -> Integer.compare(
                 lessonPriority(first), lessonPriority(second)));
             homeLessonsByTopic.put(topicId, journeyLessons);
         }
+        Collections.shuffle(homeLessons);
         homeLessons.sort((first, second) -> Integer.compare(
             lessonPriority(first), lessonPriority(second)));
+        if (homeLessons.size() > MAX_SUGGESTED_LESSONS) {
+            homeLessons.subList(MAX_SUGGESTED_LESSONS, homeLessons.size()).clear();
+        }
 
         if (homeLessons.isEmpty()) {
             status.setText(completedSuggestions > 0
@@ -340,11 +337,7 @@ public class HomeActivity extends UserSessionActivity {
     private void renderTopicJourneys() {
         LinearLayout container = findViewById(R.id.topicJourneysContainer);
         container.removeAllViews();
-        List<String> displayTopicIds = new ArrayList<>(selectedTopicIds);
-        for (String topicId : homeTopicLabels.keySet()) {
-            if (!displayTopicIds.contains(topicId)) displayTopicIds.add(topicId);
-        }
-        for (String topicId : displayTopicIds) {
+        for (String topicId : selectedTopicIds) {
             List<HomeApi.LessonSummary> lessons = homeLessonsByTopic.get(topicId);
             renderTopicJourney(container, topicId, lessons == null ? new ArrayList<>() : lessons);
         }

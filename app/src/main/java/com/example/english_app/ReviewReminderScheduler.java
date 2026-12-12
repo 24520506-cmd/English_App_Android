@@ -1,9 +1,12 @@
 package com.example.english_app;
 
+import android.Manifest;
+import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 
@@ -24,13 +27,33 @@ public final class ReviewReminderScheduler {
     static final String PREFS = "review_notifications";
     private static final String KEY_ENABLED = "enabled";
     private static final String KEY_ITEMS = "scheduled_items";
+    private static final String KEY_PERMISSION_REQUESTED = "permission_requested";
+    private static final int REQUEST_REMINDER_PERMISSION = 7401;
     private static final int REMINDER_HOUR = 9;
 
     private ReviewReminderScheduler() { }
 
     public static boolean isEnabled(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean(KEY_ENABLED, false);
+            .getBoolean(KEY_ENABLED, true);
+    }
+
+    static void requestPermissionIfNeeded(Activity activity, JsonArray items) {
+        if (Build.VERSION.SDK_INT < 33 || activity.isFinishing() || activity.isDestroyed()
+                || !isEnabled(activity)
+                || activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                    == PackageManager.PERMISSION_GRANTED) return;
+        var preferences = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (preferences.getBoolean(KEY_PERMISSION_REQUESTED, false)) return;
+        for (JsonElement value : items) {
+            if (!value.isJsonObject()) continue;
+            String status = string(value.getAsJsonObject(), "status");
+            if (!"upcoming".equals(status) && !"due_today".equals(status)) continue;
+            preferences.edit().putBoolean(KEY_PERMISSION_REQUESTED, true).apply();
+            activity.requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS},
+                REQUEST_REMINDER_PERMISSION);
+            return;
+        }
     }
 
     public static void setEnabled(Context context, boolean enabled) {

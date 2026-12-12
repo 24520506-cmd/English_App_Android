@@ -750,12 +750,10 @@ public final class AuthRepository {
     }
 
     public void submitReview(String reviewAttemptId, String key, JsonArray vocabulary,
-                             JsonArray listening, String audioAssetId, long playedMs,
-                             String writingText, Result<JsonObject> result) {
-        JsonObject body = new JsonObject(); body.addProperty("idempotency_key", key);
-        body.add("vocabulary", vocabulary); body.add("listening", listening);
-        body.addProperty("audio_asset_id", audioAssetId); body.addProperty("played_ms", playedMs);
-        body.addProperty("writing_text", writingText);
+                             Result<JsonObject> result) {
+        JsonObject body = new JsonObject();
+        body.addProperty("idempotency_key", key);
+        body.add("vocabulary", vocabulary);
         executeLearning(token -> reviewApi.submit(token, reviewAttemptId, body), result, false);
     }
 

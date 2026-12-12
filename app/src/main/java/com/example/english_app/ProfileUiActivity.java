@@ -176,24 +176,10 @@ public class ProfileUiActivity extends UserSessionActivity {
     private void loadReminderSettings() {
         CheckBox enabled = findViewById(R.id.pfEnableNotify);
         TextView status = findViewById(R.id.pfNotifyStatus);
-        if (status != null) status.setText("Đang tải cài đặt nhắc ôn…");
-        AuthRepository.get(this).reviewReminderPreferences(new AuthRepository.Result<com.google.gson.JsonObject>() {
-            @Override public void success(com.google.gson.JsonObject response) {
-                if (isFinishing() || page != position("notification_settings")) return;
-                boolean isEnabled = response.has("enabled") && !response.get("enabled").isJsonNull()
-                    && response.get("enabled").getAsBoolean();
-                enabled.setChecked(isEnabled);
-                ReviewReminderScheduler.setEnabled(ProfileUiActivity.this, isEnabled);
-                if (isEnabled) scheduleCurrentReminders(status, "Đã bật nhắc ôn lúc 9:00 vào ngày đến hạn.");
-                else if (status != null) status.setText("Nhắc ôn đang tắt.");
-            }
-            @Override public void failure(String code, String message) {
-                if (isFinishing() || page != position("notification_settings")) return;
-                enabled.setChecked(ReviewReminderScheduler.isEnabled(ProfileUiActivity.this));
-                if (status != null) status.setText(message == null
-                    ? "Không tải được cài đặt nhắc ôn. Thử tải lại màn hình." : message);
-            }
-        });
+        boolean isEnabled = ReviewReminderScheduler.isEnabled(this);
+        enabled.setChecked(isEnabled);
+        if (isEnabled) scheduleCurrentReminders(status, "Đã bật nhắc ôn lúc 9:00 vào ngày đến hạn.");
+        else if (status != null) status.setText("Nhắc ôn đang tắt.");
     }
 
     private void saveReminderSettings() {
@@ -232,34 +218,15 @@ public class ProfileUiActivity extends UserSessionActivity {
     }
 
     private void persistReminderPreference(boolean enabled) {
-        Button save = findViewById(R.id.pfSaveNotify);
         TextView status = findViewById(R.id.pfNotifyStatus);
-        if (save != null) { save.setEnabled(false); save.setText("Đang lưu…"); }
-        if (status != null) status.setText("Đang lưu cài đặt nhắc ôn…");
-        AuthRepository.get(this).updateReviewReminderPreference(enabled,
-            new AuthRepository.Result<com.google.gson.JsonObject>() {
-                @Override public void success(com.google.gson.JsonObject response) {
-                    if (isFinishing() || page != position("notification_settings")) return;
-                    resetReminderSaveButton();
-                    ReviewReminderScheduler.setEnabled(ProfileUiActivity.this, enabled);
-                    if (enabled) scheduleCurrentReminders(status,
-                        "Đã lưu. Nhắc ôn sẽ gửi lúc 9:00 vào ngày đến hạn.");
-                    else if (status != null) status.setText("Đã lưu. Nhắc ôn đang tắt.");
-                }
-                @Override public void failure(String code, String message) {
-                    if (isFinishing() || page != position("notification_settings")) return;
-                    resetReminderSaveButton();
-                    CheckBox checkBox = findViewById(R.id.pfEnableNotify);
-                    if (checkBox != null) checkBox.setChecked(ReviewReminderScheduler.isEnabled(ProfileUiActivity.this));
-                    if (status != null) status.setText(message == null
-                        ? "Không lưu được cài đặt. Hãy thử lại." : message);
-                }
-            });
+        ReviewReminderScheduler.setEnabled(this, enabled);
+        if (enabled) scheduleCurrentReminders(status, "Đã lưu. App sẽ nhắc ôn lúc 9:00 vào ngày đến hạn.");
+        else if (status != null) status.setText("Đã lưu. Nhắc ôn đang tắt.");
     }
 
     private void scheduleCurrentReminders(TextView status, String successMessage) {
         if (!hasReminderNotificationPermission()) {
-            if (status != null) status.setText("Đã bật trên tài khoản. Hãy cấp quyền thông báo Android để nhận nhắc ôn.");
+            if (status != null) status.setText("Hãy cấp quyền thông báo Android để nhận nhắc ôn.");
             return;
         }
         AuthRepository.get(this).reviewMilestones(new AuthRepository.Result<com.google.gson.JsonObject>() {
@@ -277,11 +244,6 @@ public class ProfileUiActivity extends UserSessionActivity {
                     status.setText("Đã lưu cài đặt, nhưng chưa tải được lịch mốc ôn để đặt thông báo.");
             }
         });
-    }
-
-    private void resetReminderSaveButton() {
-        Button save = findViewById(R.id.pfSaveNotify);
-        if (save != null) { save.setEnabled(true); save.setText("Lưu →"); }
     }
 
     private void setReminderStatus(String text) {

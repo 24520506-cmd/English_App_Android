@@ -1,13 +1,11 @@
 package com.example.english_app;
 
-import android.media.MediaPlayer;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
 import com.example.english_app.api.AuthRepository;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import java.io.File;
 
 public class LessonDetailActivity extends UserSessionActivity {
     public static final String EXTRA_CONTENT_ID = "lesson_content_id";
@@ -17,10 +15,8 @@ public class LessonDetailActivity extends UserSessionActivity {
     public static final String EXTRA_LESSON_JSON = "lesson_json";
     private String contentId;
     private String topicId;
-    private MediaPlayer player;
     private TextView audioStatus;
     private JsonObject lessonPayload;
-    private String audioAssetId;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -28,16 +24,12 @@ public class LessonDetailActivity extends UserSessionActivity {
         contentId = getIntent().getStringExtra(EXTRA_CONTENT_ID);
         topicId = getIntent().getStringExtra(EXTRA_TOPIC_ID);
         audioStatus = findViewById(R.id.lessonAudioStatus);
-        View play = findViewById(R.id.btnPlayAudio);
-        play.setVisibility(View.GONE);
         findViewById(R.id.lessonBack).setOnClickListener(v -> finish());
         View start = findViewById(R.id.startLesson);
         start.setEnabled(false);
         start.setOnClickListener(v -> startAttempt());
-        play.setOnClickListener(v -> loadAndPlayAudio());
         if (contentId == null || contentId.trim().isEmpty()) {
             ((TextView) findViewById(R.id.lessonContent)).setText("Không có mã bài học.");
-            play.setVisibility(View.GONE);
             return;
         }
         loadLesson();
@@ -59,19 +51,13 @@ public class LessonDetailActivity extends UserSessionActivity {
                             + (topic == null ? "" : " · " + topic));
                     String description = text(lesson, "description", "objective");
                     String cefr = text(lesson, "cefr_reference");
-                    ((TextView) findViewById(R.id.lessonMeta)).setText(
-                        cefr == null ? "Tham chiếu theo thang IELTS." : "CEFR tương đương: " + cefr);
                     ((TextView) findViewById(R.id.lessonContent)).setText(description == null
                         ? "Mở bài học để xem từ vựng, luyện nghe và luyện viết." : description);
                     findViewById(R.id.startLesson).setEnabled(true);
                     JsonElement listeningValue = lesson.get("listening");
                     JsonObject listening = listeningValue != null && listeningValue.isJsonObject()
                         ? listeningValue.getAsJsonObject() : new JsonObject();
-                    audioAssetId = text(listening, "audio_asset_id");
-                    boolean hasAudio = audioAssetId != null || (lesson.has("has_audio")
-                        && !lesson.get("has_audio").isJsonNull() && lesson.get("has_audio").getAsBoolean());
-                    findViewById(R.id.btnPlayAudio).setVisibility(hasAudio ? View.VISIBLE : View.GONE);
-                    if (!hasAudio) audioStatus.setText("Bài học chưa có audio.");
+                    showLessonStats(lesson, listening, cefr, band);
                 }
                 @Override public void failure(String code, String message) {
                     if (!isFinishing()) ((TextView) findViewById(R.id.lessonContent)).setText(message);
@@ -90,41 +76,41 @@ public class LessonDetailActivity extends UserSessionActivity {
         return null;
     }
 
-    private void loadAndPlayAudio() {
-        findViewById(R.id.btnPlayAudio).setEnabled(false);
-        audioStatus.setText("Đang tải audio WAV…");
-        AuthRepository.Result<File> callback = new AuthRepository.Result<File>() {
-            @Override public void success(File file) {
-                if (isFinishing()) return;
-                try {
-                    releasePlayer();
-                    player = new MediaPlayer();
-                    player.setDataSource(file.getAbsolutePath());
-                    player.setOnPreparedListener(MediaPlayer::start);
-                    player.setOnCompletionListener(mp -> {
-                        audioStatus.setText("Đã phát xong audio.");
-                        releasePlayer();
-                    });
-                    player.setOnErrorListener((mp, what, extra) -> {
-                        audioStatus.setText("Không phát được file audio.");
-                        releasePlayer();
-                        return true;
-                    });
-                    player.prepareAsync();
-                    audioStatus.setText("Đang chuẩn bị phát…");
-                } catch (Exception error) {
-                    audioStatus.setText("Không phát được file audio.");
-                    releasePlayer();
-                } finally { findViewById(R.id.btnPlayAudio).setEnabled(true); }
-            }
-            @Override public void failure(String code, String message) {
-                if (isFinishing()) return;
-                audioStatus.setText(message);
-                findViewById(R.id.btnPlayAudio).setEnabled(true);
-            }
-        };
-        if (audioAssetId != null) AuthRepository.get(this).lessonAudioAsset(contentId, audioAssetId, callback);
-        else AuthRepository.get(this).lessonAudio(contentId, callback);
+    private void showLessonStats(JsonObject lesson, JsonObject listening, String cefr, String band) {
+        int vocabularyCount = count(lesson, "vocabulary");
+        int listeningCount = count(listening, "questions");
+        int writingCount = count(lesson, "writing");
+        int totalSeconds = (int) Math.ceil(listeningSeconds(lesson, listening))
+            + vocabularyCount * 35 + listeningCount * 30 + writingCount * 90;
+        int estimatedMinutes = Math.max(5, ((totalSeconds + 299) / 300) * 5);
+        ((TextView) findViewById(R.id.lessonDuration)).setText("~" + estimatedMinutes + " phút");
+        ((TextView) findViewById(R.id.lessonWordCount)).setText(vocabularyCount + " từ mới");
+        ((TextView) findViewById(R.id.lessonExerciseCount)).setText(
+            (listeningCount + writingCount) + " câu luyện");
+        ((TextView) findViewById(R.id.lessonDifficulty)).setText(
+            "Độ khó " + (cefr != null ? cefr : band == null ? "IELTS" : "IELTS " + band));
+        findViewById(R.id.lessonStats).setVisibility(View.VISIBLE);
+    }
+
+    private int count(JsonObject object, String key) {
+        JsonElement value = object.get(key);
+        return value != null && value.isJsonArray() ? value.getAsJsonArray().size() : 0;
+    }
+
+    private double listeningSeconds(JsonObject lesson, JsonObject listening) {
+        String assetId = text(listening, "audio_asset_id");
+        JsonElement assets = lesson.get("audio_assets");
+        if (assetId == null || assets == null || !assets.isJsonArray()) return 0;
+        for (JsonElement entry : assets.getAsJsonArray()) {
+            if (!entry.isJsonObject()) continue;
+            JsonObject asset = entry.getAsJsonObject();
+            if (!assetId.equals(text(asset, "asset_id"))) continue;
+            JsonElement duration = asset.get("duration_seconds");
+            if (duration == null || duration.isJsonNull()) return 0;
+            try { return Math.max(0, duration.getAsDouble()); }
+            catch (NumberFormatException | UnsupportedOperationException ignored) { return 0; }
+        }
+        return 0;
     }
 
     private void startAttempt() {
@@ -169,16 +155,4 @@ public class LessonDetailActivity extends UserSessionActivity {
             });
     }
 
-    private void releasePlayer() {
-        if (player != null) {
-            try { if (player.isPlaying()) player.stop(); } catch (IllegalStateException ignored) { }
-            player.release();
-            player = null;
-        }
-    }
-
-    @Override protected void onDestroy() {
-        releasePlayer();
-        super.onDestroy();
-    }
 }

@@ -1,0 +1,476 @@
+{
+  "info": {
+    "name": "English App | 02 - Thủ công",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Chỉ gửi từng request với dữ liệu QA riêng. Không chạy cả bộ."
+  },
+  "item": [
+    {
+      "name": "01 · Yêu cầu đặt lại mật khẩu",
+      "request": {
+        "method": "POST",
+        "url": "{{qa_base}}/auth/password-reset/challenges",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"channel\": \"email\",\n  \"login_identifier\": \"{{m_username}}\",\n  \"contact\": \"{{m_email}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "02 · Gửi lại mã đặt lại",
+      "request": {
+        "method": "POST",
+        "url": "{{qa_base}}/auth/password-reset/challenges/{{m_challengeId}}/resend",
+        "header": [],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "03 · Xác nhận mã đặt lại",
+      "request": {
+        "method": "POST",
+        "url": "{{qa_base}}/auth/password-reset/challenges/{{m_challengeId}}/verify",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"otp\": \"{{m_otp}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "04 · Đặt mật khẩu mới",
+      "request": {
+        "method": "POST",
+        "url": "{{qa_base}}/auth/password-reset/complete",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reset_grant\": \"{{m_grant}}\",\n  \"new_password\": \"{{m_new_password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "05 · Tiến độ một bước học",
+      "request": {
+        "method": "PUT",
+        "url": "{{qa_base}}/me/lessons/{{m_content_id}}/progress/{{m_stage_id}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{m_access}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"completed\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "06 · Thử lại job chấm lỗi",
+      "request": {
+        "method": "POST",
+        "url": "{{qa_base}}/me/learning/attempts/{{m_attempt_id}}/writing-feedback/{{m_job_id}}/retry",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{m_access}}"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "07 · Gửi bài sửa",
+      "request": {
+        "method": "POST",
+        "url": "{{qa_base}}/me/learning/attempts/{{m_attempt_id}}/writing-feedback/corrections",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{m_access}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"prompt_id\": \"{{m_prompt_id}}\",\n  \"text\": \"{{m_text}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "08 · Báo cáo hồ sơ QA được phép",
+      "request": {
+        "method": "POST",
+        "url": "{{qa_base}}/me/public-name/reports",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{m_access}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"public_profile_id\": \"{{m_profile_id}}\",\n  \"reason\": \"{{m_reason}}\",\n  \"details\": \"QA test\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "09 · Audio ôn tập",
+      "request": {
+        "method": "GET",
+        "url": "{{qa_base}}/me/reviews/attempts/{{m_review_attempt_id}}/audio",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{m_access}}"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "10 · Nháp từ vựng ôn tập",
+      "request": {
+        "method": "PUT",
+        "url": "{{qa_base}}/me/reviews/attempts/{{m_review_attempt_id}}/drafts/vocabulary/{{m_item_id}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{m_access}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"answer\": {\n    \"seen\": true\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "11 · Nộp bài ôn",
+      "request": {
+        "method": "POST",
+        "url": "{{qa_base}}/me/reviews/attempts/{{m_review_attempt_id}}/submissions",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{m_access}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\"idempotency_key\":\"{{$guid}}\",\"vocabulary\":{{m_vocab_json}},\"listening\":{{m_listen_json}},\"audio_asset_id\":\"{{m_asset}}\",\"played_ms\":{{m_ms}},\"writing_text\":\"{{m_writing}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "12 · Đăng ký thiết bị QA",
+      "request": {
+        "method": "PUT",
+        "url": "{{qa_base}}/me/review-reminders/devices",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{m_access}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"device_key\": \"{{m_device_key}}\",\n  \"push_token\": \"{{m_push_token}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "13 · Gỡ thiết bị QA",
+      "request": {
+        "method": "DELETE",
+        "url": "{{qa_base}}/me/review-reminders/devices/{{m_device_key}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{m_access}}"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "14 · Xác minh email",
+      "request": {
+        "method": "POST",
+        "url": "{{qa_base}}/me/contacts/email-verifications",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{m_access}}"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "15 · Gửi lại mã email",
+      "request": {
+        "method": "POST",
+        "url": "{{qa_base}}/me/contacts/email-verifications/{{m_challengeId}}/resend",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{m_access}}"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "16 · Xác nhận email",
+      "request": {
+        "method": "POST",
+        "url": "{{qa_base}}/me/contacts/email-verifications/{{m_challengeId}}/verify",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{m_access}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"{{m_otp}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "17 · Đổi email",
+      "request": {
+        "method": "POST",
+        "url": "{{qa_base}}/me/contacts/changes",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{m_access}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"kind\": \"email\",\n  \"new_value\": \"{{m_new_email}}\",\n  \"current_password\": \"{{m_password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "18 · Gửi lại mã đổi email",
+      "request": {
+        "method": "POST",
+        "url": "{{qa_base}}/me/contacts/changes/{{m_changeId}}/resend",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{m_access}}"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "19 · Xác nhận đổi email",
+      "request": {
+        "method": "POST",
+        "url": "{{qa_base}}/me/contacts/changes/{{m_changeId}}/verify",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{m_access}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"{{m_otp}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "postman.setNextRequest(null);",
+          "if(pm.variables.get('qa_base')!=='https://doangay.duckdns.org/api/v1'||pm.environment.get('manual_step')!==pm.info.requestName.slice(0,2))throw Error('Chọn đúng manual_step trước khi gửi');",
+          "const fields=JSON.stringify(pm.request.toJSON()).match(/{{m_\\w+}}/g)||[];",
+          "for(const field of fields)if(!pm.variables.get(field.slice(2,-2)))throw Error('Thiếu '+field);"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('HTTP 2xx',()=>pm.expect(pm.response.code).within(200,299));",
+          "console.log(pm.response.code,pm.response.headers.get('x-request-id'));"
+        ]
+      }
+    }
+  ]
+}

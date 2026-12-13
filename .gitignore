@@ -26,3 +26,10 @@ local.properties
 
 # Local IDE configuration
 .idea/
+**/__pycache__/
+*.pyc
+/qa-artifacts/archives/
+/qa-artifacts/reports/
+/qa-artifacts/collections/
+/postman/reports/
+/postman/video-evidence.json

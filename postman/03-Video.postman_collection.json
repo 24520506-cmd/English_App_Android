@@ -1,0 +1,3119 @@
+{
+  "info": {
+    "name": "English App | 03 - Video · Send",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Video QA · 68 lượt Send theo thứ tự, gồm 02A, 03A, 12A và 12B. Xóa môi trường sau khi quay."
+  },
+  "item": [
+    {
+      "name": "01 · Danh mục và đăng ký",
+      "item": [
+        {
+          "name": "01 · Chủ đề",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/topics",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình bắt đầu bằng danh sách chủ đề. Bài demo hôm nay thuộc nhóm Feelings.\n\nTìm feelings trong topics, chỉ vào id và label."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ok(j.topics.some(x=>x.id==='feelings'))",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 · Band",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/bands",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Tiếp theo mình chọn mức 5.5 đến 6.0 để lọc bài phù hợp.\n\nTìm 5_5_6_0 trong bands."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ok(j.bands.some(x=>x.id==='5_5_6_0'))",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02A · Đăng ký thiếu username",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/users",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"qa-{{$guid}}@example.com\",\n  \"password\": \"Qa2!{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Em bỏ trường username để kiểm tra ràng buộc khi đăng ký. Sau đó em sẽ gửi đủ dữ liệu ở bước 03.\n\nChỉ phần tên trường, che mật khẩu. Mong đợi 400 và VALIDATION_ERROR. So với 201 ở bước 03."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Từ chối dữ liệu sai · HTTP 400',()=>pm.response.to.have.status(400));",
+                  "pm.test('Mã lỗi VALIDATION_ERROR',()=>pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 · Tạo tài khoản QA",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/users",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{qa_user}}\",\n  \"password\": \"{{qa_pass}}\",\n  \"email\": \"{{qa_user}}@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình tạo một học viên thử nghiệm mới. Mã 201 cho biết tài khoản đã được tạo.\n\nChỉ vào 201 và tên trường user_id, che dữ liệu cá nhân."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const rand=()=>pm.variables.replaceIn('{{$guid}}').replace(/-/g,'');",
+                  "pm.environment.set('qa_user','qa'+rand().slice(0,12));",
+                  "pm.environment.set('qa_pass',rand().slice(0,24)+'Za2!');",
+                  "pm.environment.set('qa_next',rand().slice(0,24)+'Za2!');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(201);",
+                  " const j=pm.response.json();",
+                  " ok(j.user_id);set('uid',j.user_id);console.log('QA',get('user'))",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03A · Đăng nhập thiếu mật khẩu",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{qa_user}}\",\n  \"device_label\": \"Postman QA\",\n  \"platform\": \"android\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Em giữ nguyên tài khoản đã tạo nhưng bỏ trường mật khẩu. Mục tiêu là kiểm tra dữ liệu bắt buộc trước khi đăng nhập.\n\nQuay HTTP và Test Results. So với bước 04 có đầy đủ dữ liệu, che phản hồi chứa token."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Từ chối dữ liệu sai · HTTP 400',()=>pm.response.to.have.status(400));",
+                  "pm.test('Mã lỗi VALIDATION_ERROR',()=>pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 · Đăng nhập",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{qa_user}}\",\n  \"password\": \"{{qa_pass}}\",\n  \"device_label\": \"Postman QA\",\n  \"platform\": \"android\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình đăng nhập bằng tài khoản vừa tạo. Bộ test kiểm tra đúng người dùng trước khi đi tiếp.\n\nChỉ quay Test Results, che toàn bộ phản hồi đăng nhập."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ok(j.access_token&&j.refresh_token);set('access',j.access_token);set('refresh',j.refresh_token);ok(j.user.user_id===get('uid'));set('sid',j.session.session_id);",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 · Kiểm tra phiên",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/auth/session",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình kiểm tra phiên đang hoạt động có đúng là phiên vừa mở không.\n\nChỉ vào kiểm tra khớp session_id, che giá trị."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ok(j.session.session_id===get('sid'))",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 · Ghi nhận hoạt động",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/me/activity",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình gửi tín hiệu hoạt động. Với mã 204, phần phản hồi trống là đúng.\n\nChỉ vào 204 và Body trống."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(204);",
+                  " const j=null;",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 · Làm mới phiên",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/auth/refresh",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{qa_refresh}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình làm mới phiên rồi dùng thông tin mới để đọc hồ sơ ở bước kế tiếp.\n\nChỉ quay Test Results, không hiện Body hoặc Headers."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ok(j.access_token&&j.refresh_token);set('access',j.access_token);set('refresh',j.refresh_token);",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 · Hồ sơ và tùy chọn",
+      "item": [
+        {
+          "name": "08 · Đúng tài khoản",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/profile",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Hồ sơ trả về thuộc đúng tài khoản mình vừa đăng ký.\n\nChỉ vào kiểm tra khớp user_id."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ok(j.user_id===get('uid'))",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 · Sửa hồ sơ",
+          "request": {
+            "method": "PATCH",
+            "url": "{{qa_base}}/me/profile",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"display_name\": \"QA Learner\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình đổi tên hiển thị thành QA Learner.\n\nChỉ vào display_name trong Body."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 · Đọc lại tên",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/profile",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình đọc lại hồ sơ để xác nhận tên đã được lưu trên máy chủ.\n\nTìm profile.display_name bằng QA Learner."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ok(j.profile.display_name==='QA Learner')",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 · Chọn mục tiêu",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/preferences",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"band\": \"5_5_6_0\",\n  \"topic_ids\": [\n    \"feelings\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình lưu mục tiêu học là band 5.5 đến 6.0 và chủ đề Feelings.\n\nChỉ vào band và topic_ids."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 · Đọc lại mục tiêu",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/preferences",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình đọc lại cả hai lựa chọn để xác nhận thay đổi đã được lưu.\n\nĐối chiếu band và phần tử feelings."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ok(j.band==='5_5_6_0'&&j.topic_ids.includes('feelings'))",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12A · Gửi band ngoài danh mục",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/preferences",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"band\": \"invalid_band\",\n  \"topic_ids\": [\n    \"feelings\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Em thay band bằng một giá trị ngoài danh mục và giữ nguyên chủ đề để cô lập dữ liệu cần kiểm tra.\n\nQuay band và mã lỗi thực tế. Dù kết quả khác dự kiến vẫn chạy 12B để kiểm tra dữ liệu."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Từ chối dữ liệu sai · HTTP 400',()=>pm.response.to.have.status(400));",
+                  "pm.test('Mã lỗi VALIDATION_ERROR',()=>pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12B · Kiểm tra dữ liệu cũ sau khi gửi sai",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/preferences",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Em đọc lại mục tiêu để kiểm tra yêu cầu lỗi có làm thay đổi dữ liệu đã lưu hay không.\n\nĐối chiếu với bước 12. Band phải là 5_5_6_0 và danh sách chủ đề vẫn có feelings."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ok(j.band==='5_5_6_0'&&j.topic_ids.includes('feelings'))",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13 · Danh sách phiên",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/sessions",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Đây là danh sách các phiên của tài khoản thử nghiệm.\n\nCho thấy số phiên và nhãn thiết bị, che ID."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 · Tên công khai",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/public-name",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình xem tên hiển thị trên bảng xếp hạng trước khi thay đổi.\n\nChỉ vào trường tên trong phản hồi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15 · Đặt lại tên công khai",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/public-name",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"display_name\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình gửi giá trị rỗng có chủ đích để đặt lại tên công khai.\n\nChỉ display_name bằng null. Có thể gửi lại bước 14 để đối chiếu."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16 · Tắt nhắc học",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/review-reminders",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"enabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình tắt nhắc ôn tập cho tài khoản này.\n\nChỉ enabled bằng false."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17 · Đọc lại nhắc học",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/review-reminders",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình đọc lại cấu hình. Trạng thái vẫn là tắt.\n\nTìm enabled trong phản hồi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ok(j.enabled===false)",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 · Bài học Feelings",
+      "item": [
+        {
+          "name": "18 · Danh sách bài",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/lessons?band=5_5_6_0&topic=feelings",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình lọc bài học theo hai lựa chọn đã lưu.\n\nCho thấy hai query band và topic cùng danh sách trả về."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19 · Chọn bài mẫu",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/catalog?band=5_5_6_0&topic=feelings&page=0&size=100",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Từ danh mục cá nhân, mình chọn bài mẫu dùng cho toàn bộ phần tiếp theo.\n\nChỉ page, size và content_id của bài mẫu."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " const c='17467bf6-4c1b-35c6-b6df-505af72cf660';ok(find(j,'content_id').includes(c));set('content',c)",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "20 · Chuẩn bị dữ liệu bài",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/lessons/{{qa_content}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Bài này có tám từ, bảy câu nghe và ba đề viết.\n\nMở vocabulary, listening.questions và writing."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " const d=[j,j.lesson,j.content].find(x=>x&&x.listening);",
+                  "ok(d.vocabulary.length===8&&d.listening.questions.length===7&&d.writing.length===3);",
+                  "ok(d.listening.audio_asset_id==='AUD_LISTEN_001');",
+                  "d.vocabulary.forEach((x,i)=>set('v'+i,x.item_id));",
+                  "const answers=d.listening.questions.map((x,i)=>{const answer=(x.options||[])[0]||'happy';set('q'+i,x.question_id);set('ans'+i,JSON.stringify({answer}));return {question_id:x.question_id,answer}});",
+                  "const texts=d.writing.map((x,i)=>{const w=d.vocabulary.find(y=>y.item_id===x.target_item_id);const text='I felt '+(w?w.headword:'happy')+' after talking to my friends about our plans for the weekend.';set('p'+i,x.prompt_id);set('txt'+i,JSON.stringify({text}));return {prompt_id:x.prompt_id,text}});",
+                  "set('answers',JSON.stringify(answers));set('texts',JSON.stringify(texts));",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "21 · Audio bài học",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/lessons/{{qa_content}}/audio",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình kiểm tra máy chủ có trả dữ liệu âm thanh của bài không.\n\nChỉ Content-Type audio và dung lượng lớn hơn 0."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=null;",
+                  " ok(pm.response.stream.length && /^audio\\//.test(pm.response.headers.get('Content-Type')))",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "22 · Tiến độ ban đầu",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/progress",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Đây là tiến độ trước khi học. Mình sẽ dùng nó làm mốc so sánh.\n\nGhi lại trạng thái ban đầu, không giả định luôn bằng 0."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "23 · Tạo lượt học",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình tạo lượt học mới để các câu trả lời được lưu đúng bài.\n\nChỉ 201 và tên trường attempt_id."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(201);",
+                  " const j=pm.response.json();",
+                  " const x=find(j,'attempt_id')[0];ok(x);set('attempt',x)",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24 · Mở lượt học",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình mở lại lượt học vừa tạo trước khi học từ vựng.\n\nChỉ trạng thái và phần dữ liệu hiện có."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "25 · Từ vựng 1",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/vocabulary/{{qa_v0}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seen\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình ghi nhận đã xem từ 1 trên tổng số 8.\n\nChỉ item_id và seen=true. Gửi đủ cả 8 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "26 · Từ vựng 2",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/vocabulary/{{qa_v1}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seen\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình ghi nhận đã xem từ 2 trên tổng số 8.\n\nChỉ item_id và seen=true. Gửi đủ cả 8 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "27 · Từ vựng 3",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/vocabulary/{{qa_v2}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seen\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình ghi nhận đã xem từ 3 trên tổng số 8.\n\nChỉ item_id và seen=true. Gửi đủ cả 8 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "28 · Từ vựng 4",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/vocabulary/{{qa_v3}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seen\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình ghi nhận đã xem từ 4 trên tổng số 8.\n\nChỉ item_id và seen=true. Gửi đủ cả 8 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "29 · Từ vựng 5",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/vocabulary/{{qa_v4}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seen\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình ghi nhận đã xem từ 5 trên tổng số 8.\n\nChỉ item_id và seen=true. Gửi đủ cả 8 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "30 · Từ vựng 6",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/vocabulary/{{qa_v5}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seen\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình ghi nhận đã xem từ 6 trên tổng số 8.\n\nChỉ item_id và seen=true. Gửi đủ cả 8 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "31 · Từ vựng 7",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/vocabulary/{{qa_v6}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seen\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình ghi nhận đã xem từ 7 trên tổng số 8.\n\nChỉ item_id và seen=true. Gửi đủ cả 8 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "32 · Từ vựng 8",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/vocabulary/{{qa_v7}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seen\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình ghi nhận đã xem từ 8 trên tổng số 8.\n\nChỉ item_id và seen=true. Gửi đủ cả 8 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 · Listening và Writing",
+      "item": [
+        {
+          "name": "33 · Audio theo lượt học",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/lessons/{{qa_content}}/audio-assets/AUD_LISTEN_001?attempt_id={{qa_attempt}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình lấy tệp âm thanh gắn với lượt học hiện tại.\n\nChỉ asset trong URL và kiểu audio ở phản hồi."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=null;",
+                  " ok(pm.response.stream.length && /^audio\\//.test(pm.response.headers.get('Content-Type')))",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "34 · Mô phỏng nghe hết audio mẫu",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/listening/audio-completions",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"audio_asset_id\": \"AUD_LISTEN_001\",\n  \"played_ms\": 80275\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Ở đây mình mô phỏng sự kiện nghe xong bằng thời lượng tệp mẫu đã đo.\n\nChỉ played_ms bằng 80275. Không nói đã phát âm thanh trên điện thoại."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "35 · Lưu nháp nghe 1",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/listening/drafts/{{qa_q0}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{qa_ans0}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình lưu nháp câu nghe 1 trên tổng số 7.\n\nChỉ question_id và kết quả lưu. Gửi đủ 7 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "36 · Lưu nháp nghe 2",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/listening/drafts/{{qa_q1}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{qa_ans1}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình lưu nháp câu nghe 2 trên tổng số 7.\n\nChỉ question_id và kết quả lưu. Gửi đủ 7 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "37 · Lưu nháp nghe 3",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/listening/drafts/{{qa_q2}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{qa_ans2}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình lưu nháp câu nghe 3 trên tổng số 7.\n\nChỉ question_id và kết quả lưu. Gửi đủ 7 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "38 · Lưu nháp nghe 4",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/listening/drafts/{{qa_q3}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{qa_ans3}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình lưu nháp câu nghe 4 trên tổng số 7.\n\nChỉ question_id và kết quả lưu. Gửi đủ 7 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "39 · Lưu nháp nghe 5",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/listening/drafts/{{qa_q4}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{qa_ans4}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình lưu nháp câu nghe 5 trên tổng số 7.\n\nChỉ question_id và kết quả lưu. Gửi đủ 7 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "40 · Lưu nháp nghe 6",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/listening/drafts/{{qa_q5}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{qa_ans5}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình lưu nháp câu nghe 6 trên tổng số 7.\n\nChỉ question_id và kết quả lưu. Gửi đủ 7 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "41 · Lưu nháp nghe 7",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/listening/drafts/{{qa_q6}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{qa_ans6}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình lưu nháp câu nghe 7 trên tổng số 7.\n\nChỉ question_id và kết quả lưu. Gửi đủ 7 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "42 · Nộp Listening",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/listening/submissions",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"answers\":{{qa_answers}},\"idempotency_key\":\"{{$guid}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình nộp cả bảy câu nghe trong cùng một lượt.\n\nChỉ answers và kết quả nộp, không kết luận điểm số."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "43 · Lưu nháp viết 1",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/writing/drafts/{{qa_p0}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{qa_txt0}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình lưu nháp câu viết 1 trên tổng số 3.\n\nChỉ prompt_id và kết quả lưu. Gửi đủ 3 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "44 · Lưu nháp viết 2",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/writing/drafts/{{qa_p1}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{qa_txt1}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình lưu nháp câu viết 2 trên tổng số 3.\n\nChỉ prompt_id và kết quả lưu. Gửi đủ 3 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "45 · Lưu nháp viết 3",
+          "request": {
+            "method": "PUT",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/writing/drafts/{{qa_p2}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{qa_txt2}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình lưu nháp câu viết 3 trên tổng số 3.\n\nChỉ prompt_id và kết quả lưu. Gửi đủ 3 bước."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "46 · Nộp Writing",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}/writing/submissions",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"answers\":{{qa_texts}},\"idempotency_key\":\"{{$guid}}\",\"timezone_id\":\"Asia/Ho_Chi_Minh\",\"utc_offset_seconds\":25200}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình nộp ba câu trả lời mẫu kèm múi giờ của người học.\n\nChỉ timezone_id và trạng thái tiếp nhận."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "47 · Xác nhận hoàn thành",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/lessons/{{qa_content}}/attempts/{{qa_attempt}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình mở lại lượt học. Trạng thái completed xác nhận đã hoàn tất các bước.\n\nPhóng to status. Nếu chưa completed thì dừng kiểm tra."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ok(j.status==='completed')",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "48 · Trạng thái chấm bài",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/learning/attempts/{{qa_attempt}}/writing-feedback",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình kiểm tra tiến độ chấm riêng. Nếu còn queued thì bài đang chờ xử lý.\n\nĐọc đúng status đang thấy, không tuyên bố đã có điểm."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " const s=find(j,'status');console.log('Writing',s);ok(s.length&&!s.includes('failed'))",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 · Ôn tập và xếp hạng",
+      "item": [
+        {
+          "name": "49 · Lịch ôn",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/reviews",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình tìm lịch ôn liên kết với bài vừa hoàn thành.\n\nChỉ source_attempt_id đã đối chiếu và trạng thái từng mốc."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ok(find(j,'source_attempt_id').includes(get('attempt')))",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "50 · Mở lượt ôn",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/me/reviews/{{qa_attempt}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình thử mở một lượt ôn từ bài học này.\n\nTìm review_attempt_id. Nếu chưa đủ điều kiện thì ghi nhận và dừng nhánh ôn."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " const x=find(j,'review_attempt_id')[0];ok(x);set('review',x)",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "51 · Đọc lượt ôn",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/reviews/attempts/{{qa_review}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình đọc lại nội dung lượt ôn vừa mở.\n\nChỉ nội dung trả về. Đây chưa phải kết quả nộp ôn."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "52 · Lịch sử học",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/learning/history?page=0&size=10",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình kiểm tra lịch sử học có phản ánh bài vừa nộp không.\n\nTìm bài vừa học ở trang đầu và đối chiếu trạng thái."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "53 · Lịch sử ôn",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/review-history?page=0&size=10",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình xem lịch sử ôn riêng. Lượt mới mở có thể chưa xuất hiện ở đây.\n\nChỉ số bản ghi thực tế, chấp nhận danh sách trống nếu chưa nộp."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "54 · Tiến độ",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/progress",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình xem tiến độ tổng hợp của tài khoản sau bài học.\n\nChỉ số liệu thực tế. Muốn so sánh cùng bài, mở lại bước 22."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "55 · Bảng xếp hạng week",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/ranking?period=week&page=0&size=50",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình xem thứ hạng theo tuần.\n\nChỉ period=week, che tên người dùng khác."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "56 · Bảng xếp hạng month",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/ranking?period=month&page=0&size=50",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình giữ nguyên trang và chuyển phạm vi sang tháng.\n\nChỉ period=month, không yêu cầu kết quả phải khác tuần."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "57 · Bảng xếp hạng all_time",
+          "request": {
+            "method": "GET",
+            "url": "{{qa_base}}/me/ranking?period=all_time&page=0&size=50",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Đây là bảng xếp hạng toàn thời gian.\n\nChỉ period=all_time và số dòng thực tế."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 · Quản lý phiên QA và kết thúc",
+      "item": [
+        {
+          "name": "58 · Đổi mật khẩu QA",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/me/security/password-change",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"{{qa_pass}}\",\n  \"new_password\": \"{{qa_next}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình đổi mật khẩu cho tài khoản QA. Bước kế tiếp sẽ kiểm tra thay đổi này.\n\nChỉ quay 204, che Body và Headers."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(204);",
+                  " const j=null;",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "59 · Đăng nhập sau đổi mật khẩu",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{qa_user}}\",\n  \"password\": \"{{qa_next}}\",\n  \"device_label\": \"Postman QA\",\n  \"platform\": \"android\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình đăng nhập lại bằng mật khẩu mới để xác nhận thay đổi.\n\nChỉ quay Test Results."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ok(j.access_token&&j.refresh_token);set('access',j.access_token);set('refresh',j.refresh_token);ok(j.user.user_id===get('uid'));set('sid',j.session.session_id);set('old',get('sid'))",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "60 · Phiên QA thứ hai",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{qa_user}}\",\n  \"password\": \"{{qa_next}}\",\n  \"device_label\": \"Postman QA\",\n  \"platform\": \"android\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình mở phiên thứ hai để kiểm tra thao tác quản lý từng phiên.\n\nChỉ quay Test Results kiểm tra hai phiên khác nhau."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ok(j.access_token&&j.refresh_token);set('access',j.access_token);set('refresh',j.refresh_token);ok(j.user.user_id===get('uid'));set('sid',j.session.session_id);ok(get('sid')!==get('old'))",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "61 · Thu hồi phiên QA trước",
+          "request": {
+            "method": "DELETE",
+            "url": "{{qa_base}}/me/sessions/{{qa_old}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình thu hồi phiên trước và giữ phiên đang dùng.\n\nChỉ quay 204, có thể mở lại 13 để xác nhận danh sách."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(204);",
+                  " const j=null;",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "62 · Thu hồi mọi phiên QA",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/me/sessions/revoke-all",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình yêu cầu đóng tất cả phiên của riêng tài khoản thử nghiệm.\n\nChỉ quay 204. Chưa kiểm chứng mọi phiên cũ đã bị từ chối."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(204);",
+                  " const j=null;",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "63 · Mở phiên cuối",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{qa_user}}\",\n  \"password\": \"{{qa_next}}\",\n  \"device_label\": \"Postman QA\",\n  \"platform\": \"android\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Mình đăng nhập một lần cuối để kiểm tra thao tác đăng xuất.\n\nChỉ quay Test Results."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(200);",
+                  " const j=pm.response.json();",
+                  " ok(j.access_token&&j.refresh_token);set('access',j.access_token);set('refresh',j.refresh_token);ok(j.user.user_id===get('uid'));set('sid',j.session.session_id);",
+                  " passed=true;",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "64 · Đăng xuất",
+          "request": {
+            "method": "POST",
+            "url": "{{qa_base}}/auth/logout",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{qa_access}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mình đăng xuất và kết thúc lượt kiểm thử tài khoản này.\n\nChỉ 204 và phần phản hồi trống."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment, set=(k,x)=>v.set('qa_'+k,x), get=k=>v.get('qa_'+k);",
+                  "const ok=x=>pm.expect(Boolean(x)).to.equal(true);",
+                  "const find=(o,k)=>!o||typeof o!=='object'?[]:Object.entries(o).reduce((a,[n,b])=>a.concat(n===k?[b]:find(b,k)),[]);",
+                  "console.log(pm.info.requestName,pm.response.code,pm.response.headers.get('x-request-id'));",
+                  "let passed=false;",
+                  "pm.test(pm.info.requestName,()=>{",
+                  " pm.response.to.have.status(204);",
+                  " const j=null;",
+                  " ",
+                  " passed=true;",
+                  "});",
+                  "",
+                  "if(passed)Object.keys(pm.environment.toObject()).filter(k=>k.startsWith('qa_')&&k!=='qa_base').forEach(k=>pm.environment.unset(k))"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if(pm.environment.get('video_mode')!=='demo')throw Error('Chọn Video QA')",
+          "if(pm.variables.get('qa_base')!=='https://doangay.duckdns.org/api/v1')throw Error('Chọn English App QA environment');",
+          "if(pm.info.iteration>0)throw Error('Chỉ chạy 1 vòng');"
+        ]
+      }
+    }
+  ]
+}

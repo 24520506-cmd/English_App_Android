@@ -1,0 +1,74 @@
+process.chdir(require('node:path').join(__dirname,'..'))
+const fs=require('fs'),read=f=>JSON.parse(fs.readFileSync('postman/'+f+'.json','utf8'))
+const c=read('01-Auto.postman_collection'),m=read('02-Manual.postman_collection')
+const all=c.item.flatMap(f=>f.item), env=read('English-QA.postman_environment')
+const save=(f,x)=>fs.writeFileSync('postman/'+f+'.json',JSON.stringify(x,null,2))
+c.info.name='English App | 03 - Video · Send'
+c.info.description='Chọn Video QA, gửi từng bước 01–64. Chỉ dùng tài khoản QA. Xóa môi trường sau khi quay.'
+env.name='Video QA'
+env.values.push({key:'video_mode',value:'demo',enabled:true,type:'default'})
+for(const k of ['pass','next','access','refresh','sid','old','uid'])env.values.push({key:'qa_'+k,value:'',enabled:true,type:'secret'})
+c.event[0].script.exec.unshift("if(pm.environment.get('video_mode')!=='demo')throw Error('Chọn Video QA')")
+const intro=["Mình bắt đầu bằng danh sách chủ đề. Bài demo hôm nay thuộc nhóm Feelings.|Tìm feelings trong topics, chỉ vào id và label.","Tiếp theo mình chọn mức 5.5 đến 6.0 để lọc bài phù hợp.|Tìm 5_5_6_0 trong bands.","Mình tạo một học viên thử nghiệm mới. Mã 201 cho biết tài khoản đã được tạo.|Chỉ vào 201 và tên trường user_id, che dữ liệu cá nhân.","Mình đăng nhập bằng tài khoản vừa tạo. Bộ test kiểm tra đúng người dùng trước khi đi tiếp.|Chỉ quay Test Results, che toàn bộ phản hồi đăng nhập.","Mình kiểm tra phiên đang hoạt động có đúng là phiên vừa mở không.|Chỉ vào kiểm tra khớp session_id, che giá trị.","Mình gửi tín hiệu hoạt động. Với mã 204, phần phản hồi trống là đúng.|Chỉ vào 204 và Body trống.","Mình làm mới phiên rồi dùng thông tin mới để đọc hồ sơ ở bước kế tiếp.|Chỉ quay Test Results, không hiện Body hoặc Headers.","Hồ sơ trả về thuộc đúng tài khoản mình vừa đăng ký.|Chỉ vào kiểm tra khớp user_id.","Mình đổi tên hiển thị thành QA Learner.|Chỉ vào display_name trong Body.","Mình đọc lại hồ sơ để xác nhận tên đã được lưu trên máy chủ.|Tìm profile.display_name bằng QA Learner.","Mình lưu mục tiêu học là band 5.5 đến 6.0 và chủ đề Feelings.|Chỉ vào band và topic_ids.","Mình đọc lại cả hai lựa chọn để xác nhận thay đổi đã được lưu.|Đối chiếu band và phần tử feelings.","Đây là danh sách các phiên của tài khoản thử nghiệm.|Cho thấy số phiên và nhãn thiết bị, che ID.","Mình xem tên hiển thị trên bảng xếp hạng trước khi thay đổi.|Chỉ vào trường tên trong phản hồi.","Mình gửi giá trị rỗng có chủ đích để đặt lại tên công khai.|Chỉ display_name bằng null. Có thể gửi lại bước 14 để đối chiếu.","Mình tắt nhắc ôn tập cho tài khoản này.|Chỉ enabled bằng false.","Mình đọc lại cấu hình. Trạng thái vẫn là tắt.|Tìm enabled trong phản hồi.","Mình lọc bài học theo hai lựa chọn đã lưu.|Cho thấy hai query band và topic cùng danh sách trả về.","Từ danh mục cá nhân, mình chọn bài mẫu dùng cho toàn bộ phần tiếp theo.|Chỉ page, size và content_id của bài mẫu.","Bài này có tám từ, bảy câu nghe và ba đề viết.|Mở vocabulary, listening.questions và writing.","Mình kiểm tra máy chủ có trả dữ liệu âm thanh của bài không.|Chỉ Content-Type audio và dung lượng lớn hơn 0.","Đây là tiến độ trước khi học. Mình sẽ dùng nó làm mốc so sánh.|Ghi lại trạng thái ban đầu, không giả định luôn bằng 0.","Mình tạo lượt học mới để các câu trả lời được lưu đúng bài.|Chỉ 201 và tên trường attempt_id.","Mình mở lại lượt học vừa tạo trước khi học từ vựng.|Chỉ trạng thái và phần dữ liệu hiện có."], end=["Mình lấy tệp âm thanh gắn với lượt học hiện tại.|Chỉ asset trong URL và kiểu audio ở phản hồi.","Ở đây mình mô phỏng sự kiện nghe xong bằng thời lượng tệp mẫu đã đo.|Chỉ played_ms bằng 80275. Không nói đã phát âm thanh trên điện thoại.","Mình nộp cả bảy câu nghe trong cùng một lượt.|Chỉ answers và kết quả nộp, không kết luận điểm số.","Mình nộp ba câu trả lời mẫu kèm múi giờ của người học.|Chỉ timezone_id và trạng thái tiếp nhận.","Mình mở lại lượt học. Trạng thái completed xác nhận đã hoàn tất các bước.|Phóng to status. Nếu chưa completed thì dừng kiểm tra.","Mình kiểm tra tiến độ chấm riêng. Nếu còn queued thì bài đang chờ xử lý.|Đọc đúng status đang thấy, không tuyên bố đã có điểm.","Mình tìm lịch ôn liên kết với bài vừa hoàn thành.|Chỉ source_attempt_id đã đối chiếu và trạng thái từng mốc.","Mình thử mở một lượt ôn từ bài học này.|Tìm review_attempt_id. Nếu chưa đủ điều kiện thì ghi nhận và dừng nhánh ôn.","Mình đọc lại nội dung lượt ôn vừa mở.|Chỉ nội dung trả về. Đây chưa phải kết quả nộp ôn.","Mình kiểm tra lịch sử học có phản ánh bài vừa nộp không.|Tìm bài vừa học ở trang đầu và đối chiếu trạng thái.","Mình xem lịch sử ôn riêng. Lượt mới mở có thể chưa xuất hiện ở đây.|Chỉ số bản ghi thực tế, chấp nhận danh sách trống nếu chưa nộp.","Mình xem tiến độ tổng hợp của tài khoản sau bài học.|Chỉ số liệu thực tế. Muốn so sánh cùng bài, mở lại bước 22.","Mình xem thứ hạng theo tuần.|Chỉ period=week, che tên người dùng khác.","Mình giữ nguyên trang và chuyển phạm vi sang tháng.|Chỉ period=month, không yêu cầu kết quả phải khác tuần.","Đây là bảng xếp hạng toàn thời gian.|Chỉ period=all_time và số dòng thực tế.","Mình đổi mật khẩu cho tài khoản QA. Bước kế tiếp sẽ kiểm tra thay đổi này.|Chỉ quay 204, che Body và Headers.","Mình đăng nhập lại bằng mật khẩu mới để xác nhận thay đổi.|Chỉ quay Test Results.","Mình mở phiên thứ hai để kiểm tra thao tác quản lý từng phiên.|Chỉ quay Test Results kiểm tra hai phiên khác nhau.","Mình thu hồi phiên trước và giữ phiên đang dùng.|Chỉ quay 204, có thể mở lại 13 để xác nhận danh sách.","Mình yêu cầu đóng tất cả phiên của riêng tài khoản thử nghiệm.|Chỉ quay 204. Chưa kiểm chứng mọi phiên cũ đã bị từ chối.","Mình đăng nhập một lần cuối để kiểm tra thao tác đăng xuất.|Chỉ quay Test Results.","Mình đăng xuất và kết thúc lượt kiểm thử tài khoản này.|Chỉ 204 và phần phản hồi trống."], man=["Mình yêu cầu khôi phục mật khẩu cho tài khoản QA có email đã xác minh.|Kiểm tra hộp thư QA và lấy mã định danh yêu cầu.","Nếu thư chưa đến, mình thử chức năng gửi lại.|Chỉ dùng khi cần, kiểm tra thông báo và thời gian chờ.","Mình xác nhận mã vừa nhận để chuyển sang bước đặt mật khẩu.|Ẩn OTP và phản hồi chứa quyền đặt lại mật khẩu.","Mình đặt mật khẩu mới rồi kiểm tra đăng nhập trên tài khoản QA.|Ẩn toàn bộ dữ liệu bí mật. Xác nhận qua đăng nhập riêng.","Mình cập nhật tiến độ một bước của bài học thử.|Dùng stage_id hợp lệ, đọc lại tiến độ cùng bài để đối chiếu.","Mình yêu cầu chấm lại một tác vụ đã lỗi và được phép thử lại.|Chuẩn bị job lỗi. Đối chiếu trạng thái trước và sau qua API feedback.","Mình gửi bản sửa cho đúng đề viết đã có nhận xét.|So khớp prompt_id và nội dung sửa được tiếp nhận.","Mình minh họa cách gửi báo cáo trên hồ sơ kiểm thử được phép.|Chỉ gửi khi được phép tạo báo cáo QA. Nếu không, chỉ quay mẫu.","Mình tải âm thanh riêng của lượt ôn.|Kiểm tra audio có dữ liệu và đúng lượt ôn.","Mình lưu tiến độ xem một từ trong lượt ôn.|Đọc lại lượt ôn đó và tìm item_id đã lưu.","Mình nộp các phần của bài ôn sau khi hoàn thành đủ điều kiện.|Đối chiếu lượt ôn và lịch sử sau khi nộp.","Mình đăng ký thiết bị QA để nhận nhắc học.|Dùng thiết bị thử thật. Che push_token, chưa kết luận thông báo đã đến.","Mình gỡ chính thiết bị vừa đăng ký.|Kiểm tra đúng device_key, quay mã phản hồi.","Mình yêu cầu xác minh email của tài khoản QA.|Kiểm tra hộp thư thử. Không quay địa chỉ thật và mã.","Mình thử gửi lại mã xác minh nếu thư chưa tới.|Ghi nhận thời gian chờ và chỉ dùng mã mới nhất.","Mình hoàn tất xác minh email.|Đọc lại hồ sơ và kiểm tra trạng thái xác minh.","Mình yêu cầu đổi sang một hộp thư QA khác do mình quản lý.|Ghi nhận changeId. Ẩn mật khẩu và địa chỉ email.","Mình yêu cầu gửi lại mã đổi địa chỉ khi cần.|Kiểm tra thư tại địa chỉ đích, không quay mã.","Mình xác nhận thay đổi rồi mở lại hồ sơ để đối chiếu.|Che mã, kiểm tra địa chỉ đã thay đổi trên hồ sơ."]
+const repeat=(n,s,t)=>Array.from({length:n},(_,i)=>s+' '+(i+1)+' trên tổng số '+n+'.|'+t)
+const lines=[...intro,...repeat(8,'Mình ghi nhận đã xem từ','Chỉ item_id và seen=true. Gửi đủ cả 8 bước.'),...end.slice(0,2),...repeat(7,'Mình lưu nháp câu nghe','Chỉ question_id và kết quả lưu. Gửi đủ 7 bước.'),end[2],...repeat(3,'Mình lưu nháp câu viết','Chỉ prompt_id và kết quả lưu. Gửi đủ 3 bước.'),...end.slice(3),...man]
+if(lines.length!==83)throw Error(lines.length)
+for(const [i,r] of all.entries()){
+ r.request.description=lines[i].split('|').join('\n\n')
+ for(const e of r.event)e.script.exec=e.script.exec.map(s=>s.replace('const v=pm.variables','const v=pm.environment').replace('pm.variables.set','pm.environment.set').replace('if(!passed)postman.setNextRequest(null);',''))
+ if(i===63)r.event.find(e=>e.listen==='test').script.exec.push("if(passed)Object.keys(pm.environment.toObject()).filter(k=>k.startsWith('qa_')&&k!=='qa_base').forEach(k=>pm.environment.unset(k))")
+}
+const extra=new Map()
+function insert(after,source,name,body,say,show){
+ const anchor=all[after-1],folder=c.item.find(f=>f.item.includes(anchor))
+ const r=JSON.parse(JSON.stringify(all[source-1]))
+ r.name=name
+ r.request.description=say+'\n\n'+show
+ if(body){
+   r.request.body.raw=JSON.stringify(body,null,2)
+   r.event=[{listen:'test',script:{type:'text/javascript',exec:[
+    "pm.test('Từ chối dữ liệu sai · HTTP 400',()=>pm.response.to.have.status(400));",
+    "pm.test('Mã lỗi VALIDATION_ERROR',()=>pm.expect(pm.response.json().error.code).to.equal('VALIDATION_ERROR'));"
+   ]}}]
+ }
+ extra.set(r,[say,show])
+ folder.item.splice(folder.item.indexOf(anchor)+1,0,r)
+}
+insert(2,3,'02A · Đăng ký thiếu username',{email:'qa-{{$guid}}@example.com',password:'Qa2!{{$guid}}'},
+ 'Em bỏ trường username để kiểm tra ràng buộc khi đăng ký. Sau đó em sẽ gửi đủ dữ liệu ở bước 03.',
+ 'Chỉ phần tên trường, che mật khẩu. Mong đợi 400 và VALIDATION_ERROR. So với 201 ở bước 03.')
+insert(3,4,'03A · Đăng nhập thiếu mật khẩu',{username:'{{qa_user}}',device_label:'Postman QA',platform:'android'},
+ 'Em giữ nguyên tài khoản đã tạo nhưng bỏ trường mật khẩu. Mục tiêu là kiểm tra dữ liệu bắt buộc trước khi đăng nhập.',
+ 'Quay HTTP và Test Results. So với bước 04 có đầy đủ dữ liệu, che phản hồi chứa token.')
+insert(12,12,'12B · Kiểm tra dữ liệu cũ sau khi gửi sai',null,
+ 'Em đọc lại mục tiêu để kiểm tra yêu cầu lỗi có làm thay đổi dữ liệu đã lưu hay không.',
+ 'Đối chiếu với bước 12. Band phải là 5_5_6_0 và danh sách chủ đề vẫn có feelings.')
+insert(12,11,'12A · Gửi band ngoài danh mục',{band:'invalid_band',topic_ids:['feelings']},
+ 'Em thay band bằng một giá trị ngoài danh mục và giữ nguyên chủ đề để cô lập dữ liệu cần kiểm tra.',
+ 'Quay band và mã lỗi thực tế. Dù kết quả khác dự kiến vẫn chạy 12B để kiểm tra dữ liệu.')
+c.info.description='Video QA · 68 lượt Send theo thứ tự, gồm 02A, 03A, 12A và 12B. Xóa môi trường sau khi quay.'
+save('03-Video.postman_collection',c);save('Video-QA.postman_environment',env)
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+let cards='',idx=0,nav=''
+for(const [n,f] of [...c.item,{name:'07 · Cảnh bổ sung có điều kiện',item:m.item}].entries()){
+ nav+='<a href="#c'+n+'">'+f.name+'</a>'
+ cards+='<h2 id="c'+n+'">'+f.name+'</h2>'
+ if(n===6)cards+='<p>Chuyển sang 02-Manual và English App QA Manual. Dùng dữ liệu QA riêng. Đặt manual_step bằng hai chữ số của cảnh. Các cảnh dưới đây là mẫu chưa xác minh trực tiếp. Xem README để chuẩn bị dữ liệu. Không đủ điều kiện thì ghi “Chưa chạy”.</p>'
+ for(const r of f.item){
+ const [say,show]=extra.get(r)||lines[idx++].split('|'),req=r.request
+ const status=n===6?'Dự kiến 2xx':r.event.find(e=>e.listen==='test').script.exec.join('').match(/have.status\((\d+)\)/)[1]
+ const route=req.url.replace('{{qa_base}}','')
+ cards+='<article><label><input type="checkbox"> '+(n===6?'M':'')+esc(r.name)+'</label><code>'+req.method+' '+esc(route)+' → '+status+'</code><p>“'+say+'”</p><small>'+show+'</small></article>'
+ }}
+fs.writeFileSync('postman/Kich-ban-video.html',`<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kịch bản quay Postman</title><style>body{background:#f2f5f7;color:#183043;font:17px/1.55 system-ui;max-width:850px;margin:auto;padding:24px}h1{line-height:1.15}code,small{display:block;overflow-wrap:anywhere;color:#126760}code{font-size:14px;margin-top:6px}article{background:white;padding:18px 22px;border-radius:12px;margin:12px 0;break-inside:avoid}article:has(:checked){opacity:.55}label{font-weight:700;cursor:pointer}a{display:block;color:#12588a}input{width:18px;height:18px}h2{margin-top:40px;break-after:avoid}small{font-size:16px}button{padding:10px}@media print{nav,button{display:none}article{border-bottom:1px solid #ddd}article:has(:checked){opacity:1}}</style>
+<b>ENGLISH APP · POSTMAN · /api/v1</b><h1>Kiểm thử một hành trình học tiếng Anh</h1>
+<p><b>Mở đầu · 15 giây</b> “Trong video này, mình dùng Postman để kiểm tra quá trình một học viên đăng ký, làm bài và xem tiến độ. Ở mỗi bước, mình sẽ đối chiếu phản hồi của máy chủ với kết quả mong đợi.”</p>
+<p><b>Trước khi quay</b> · Import 03-Video và Video-QA, chọn Video QA trong workspace riêng. Gửi bằng Send theo số. Lượt này tạo tài khoản và bài nộp thật trên doangay.duckdns.org. Chỉ dùng môi trường thử được phép. Không chia sẻ hoặc xuất environment đã dùng. Nếu dừng sớm, đăng xuất khi còn phiên hợp lệ rồi xóa môi trường. Sau bước 64 cũng xóa môi trường và lịch sử QA riêng.</p>
+<p><b>Khung hình</b> · Quay vùng Method, URL, HTTP và Test Results. Che Body, Authorization, Headers, Console và bảng biến ở các bước có thông tin riêng. Không quay dữ liệu người khác. Nếu nghỉ lâu, phiên có thể hết hạn. Chỉ quay lại bước 03 khi cần tài khoản mới.</p>
+<p><b>Bản ngắn 3–5 phút</b> · Quay từ 01 đến 12B, sau đó gửi 64 để đăng xuất. Đặt hai kết quả cạnh nhau khi dựng phim, 02A với 03, 03A với 04, rồi 12 với 12A và 12B. Ở 03 chọn Test Results trước khi mở phản hồi đăng nhập. Không quay token.</p>
+<p><b>Lời dẫn kiểm tra dữ liệu sai</b> · “Với dữ liệu thiếu hoặc sai, em mong đợi máy chủ trả HTTP 400 và mã VALIDATION_ERROR. Em mở Test Results để kiểm tra cả hai điều kiện.” Đây là kỳ vọng chưa xác nhận trên backend. Nếu phản hồi khác, ghi nhận kết quả thực tế. Chỉ nói đạt khi các kiểm tra đều xanh.</p>
+<p><b>Bản đầy đủ 10–14 phút</b> · Gửi 68 lượt cho 42 API theo thứ tự trong collection. Với 25–32, 35–41 và 43–45, quay câu đầu và tăng tốc đoạn lặp. Đánh dấu từng cảnh đã quay. 19 API thủ công ở cuối là phần bổ sung.</p>
+<nav>${nav}</nav><p><button onclick="print()">In hoặc lưu PDF</button></p>${cards}
+<h2>Kết video</h2><p>“Mình đã đối chiếu kết quả đăng ký, lưu hồ sơ và hoàn thành bài học. Phần chấm bài có trạng thái riêng. Mình chỉ đánh dấu đạt những bước đã thực sự chạy và kiểm tra.”</p><p>Thay lời kết theo kết quả quay. Tách số request khỏi số API khác nhau và nêu rõ các trường hợp chưa chạy.</p></html>`)
+for(const r of c.item.flatMap(f=>f.item))for(const e of r.event)new Function(e.script.exec.join('\n'))
+console.log(idx,all.length)

@@ -442,9 +442,10 @@ public class HomeActivity extends UserSessionActivity {
                         @Override public void success(JsonObject response) {
                             if (isFinishing()) return;
                             String resumedAttemptId = stringValue(response, "attempt_id");
-                            if (resumedAttemptId != null) {
+                            String resumedContentId = stringValue(response, "content_id");
+                            if (resumedAttemptId != null && resumedContentId != null) {
                                 new LearningAttemptStore(HomeActivity.this)
-                                    .saveAttempt(selectedLesson.content_id, resumedAttemptId);
+                                    .saveAttempt(resumedContentId, resumedAttemptId);
                             }
                             updateJourneyState(path, journeyStatus, response);
                         }
@@ -528,7 +529,7 @@ public class HomeActivity extends UserSessionActivity {
         Intent intent = new Intent(this, LessonDetailActivity.class);
         intent.putExtra(LessonDetailActivity.EXTRA_CONTENT_ID, lesson.content_id);
         intent.putExtra(LessonDetailActivity.EXTRA_HAS_AUDIO, lesson.has_audio);
-        if (topicId != null) intent.putExtra(LearningProgress.EXTRA_TOPIC_ID, topicId);
+        if (topicId != null) intent.putExtra(LessonDetailActivity.EXTRA_TOPIC_ID, topicId);
         startActivity(intent);
     }
 
@@ -544,8 +545,9 @@ public class HomeActivity extends UserSessionActivity {
                 @Override public void success(JsonObject attempt) {
                     if (isFinishing()) return;
                     String attemptId = stringValue(attempt, "attempt_id");
-                    if (attemptId == null) return;
-                    new LearningAttemptStore(HomeActivity.this).saveAttempt(lesson.content_id, attemptId);
+                    String contentId = stringValue(attempt, "content_id");
+                    if (attemptId == null || contentId == null) return;
+                    new LearningAttemptStore(HomeActivity.this).saveAttempt(contentId, attemptId);
                     JsonObject snapshot = attempt.has("lesson") && attempt.get("lesson").isJsonObject()
                         ? attempt.getAsJsonObject("lesson") : new JsonObject();
                     String step = stringValue(attempt, "current_step");
@@ -557,10 +559,10 @@ public class HomeActivity extends UserSessionActivity {
                         : "writing".equals(step) ? WritingActivity.class
                         : "completed".equals(step) ? LessonCompleteActivity.class : ListeningActivity.class;
                     Intent intent = new Intent(HomeActivity.this, target);
-                    intent.putExtra(LessonDetailActivity.EXTRA_CONTENT_ID, lesson.content_id);
+                    intent.putExtra(LessonDetailActivity.EXTRA_CONTENT_ID, contentId);
                     intent.putExtra(LessonDetailActivity.EXTRA_ATTEMPT_ID, attemptId);
                     intent.putExtra(LessonDetailActivity.EXTRA_LESSON_JSON, snapshot.toString());
-                    if (topicId != null) intent.putExtra(LearningProgress.EXTRA_TOPIC_ID, topicId);
+                    if (topicId != null) intent.putExtra(LessonDetailActivity.EXTRA_TOPIC_ID, topicId);
                     startActivity(intent);
                 }
                 @Override public void failure(String code, String message) {

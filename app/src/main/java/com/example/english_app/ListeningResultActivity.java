@@ -144,7 +144,7 @@ public class ListeningResultActivity extends LearningBaseActivity {
         Intent intent = new Intent(this, target);
         for (String key : new String[] {LessonDetailActivity.EXTRA_CONTENT_ID,
                 LessonDetailActivity.EXTRA_ATTEMPT_ID, LessonDetailActivity.EXTRA_LESSON_JSON,
-                LearningProgress.EXTRA_TOPIC_ID}) {
+                LessonDetailActivity.EXTRA_TOPIC_ID}) {
             String value = getIntent().getStringExtra(key);
             if (value != null) intent.putExtra(key, value);
         }

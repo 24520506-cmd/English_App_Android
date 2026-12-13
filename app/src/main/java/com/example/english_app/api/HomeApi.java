@@ -13,10 +13,6 @@ public interface HomeApi {
     @GET("topics") Call<TopicsResult> topics();
     @GET("bands") Call<BandsResult> bands();
 
-    @GET("lessons") Call<com.google.gson.JsonElement> lessons(
-            @Header("Authorization") String bearer,
-            @Query("band") String band,
-            @Query("topic") String topic);
     @GET("me/catalog") Call<com.google.gson.JsonElement> catalog(
             @Header("Authorization") String bearer,
             @Query("band") String band,

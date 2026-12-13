@@ -1,6 +1,7 @@
 package com.example.english_app;
 
 import android.content.Intent;
+import android.media.MediaPlayer;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -17,6 +18,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import java.util.ArrayList;
+import java.io.File;
 import java.util.List;
 
 public class VocabularyActivity extends UserSessionActivity {
@@ -28,6 +30,7 @@ public class VocabularyActivity extends UserSessionActivity {
         String example;
         String dialogue;
         String usage;
+        String audioAssetId;
     }
 
     private final List<WordCard> words = new ArrayList<>();
@@ -36,13 +39,15 @@ public class VocabularyActivity extends UserSessionActivity {
     private String contentId;
     private String attemptId;
     private boolean saving;
+    private MediaPlayer pronunciationPlayer;
+    private int pronunciationRequest;
     private TextView counter, title, meaning, ipa, example, dialogue, usage, next;
     private LinearLayout segments;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_vocabulary);
-        topicId = getIntent().getStringExtra(LearningProgress.EXTRA_TOPIC_ID);
+        topicId = getIntent().getStringExtra(LessonDetailActivity.EXTRA_TOPIC_ID);
         contentId = getIntent().getStringExtra(LessonDetailActivity.EXTRA_CONTENT_ID);
         attemptId = getIntent().getStringExtra(LessonDetailActivity.EXTRA_ATTEMPT_ID);
         counter = findViewById(R.id.vocabCounter);
@@ -100,7 +105,7 @@ public class VocabularyActivity extends UserSessionActivity {
                     }
                 });
         });
-        ipa.setOnClickListener(v -> { });
+        ipa.setOnClickListener(v -> playPronunciation());
         if (contentId != null && attemptId != null) loadSavedProgress();
         else {
             next.setEnabled(false);
@@ -146,6 +151,7 @@ public class VocabularyActivity extends UserSessionActivity {
                 if (card.headword == null) continue;
                 card.meaning = text(item, "description_vi", "explanation_en");
                 card.ipa = text(item, "ipa");
+                card.audioAssetId = text(item, "audio_asset_id");
                 card.example = text(item, "example");
                 card.usage = text(item, "usage_situation");
                 card.dialogue = dialogue(item.get("dialogue"));
@@ -158,6 +164,7 @@ public class VocabularyActivity extends UserSessionActivity {
 
     private void advanceAfterSeen() {
         if (index < words.size() - 1) {
+            releasePronunciation();
             index++;
             render(true);
             return;
@@ -183,7 +190,9 @@ public class VocabularyActivity extends UserSessionActivity {
         counter.setText("TỪ " + (index + 1) + " TRONG " + words.size());
         title.setText(word.headword);
         meaning.setText(word.meaning == null ? "" : word.meaning);
-        ipa.setText((word.ipa == null ? "Chưa có phiên âm" : word.ipa) + "    ▶ Phát âm");
+        ipa.setText((word.ipa == null ? "Chưa có phiên âm" : word.ipa)
+            + (word.audioAssetId == null ? "" : "    ▶ Phát âm"));
+        ipa.setEnabled(word.audioAssetId != null);
         example.setText(word.example == null ? "Chưa có câu ví dụ." : word.example);
         dialogue.setText(word.dialogue == null ? "Chưa có hội thoại." : word.dialogue);
         usage.setText(word.usage == null ? "" : word.usage);
@@ -204,6 +213,65 @@ public class VocabularyActivity extends UserSessionActivity {
                     .setDuration(300L).setInterpolator(new DecelerateInterpolator()).start();
             }
         }
+    }
+
+    private void playPronunciation() {
+        WordCard word = words.get(index);
+        if (word.audioAssetId == null || contentId == null) return;
+        releasePronunciation();
+        int request = pronunciationRequest;
+        ipa.setEnabled(false);
+        AuthRepository.get(this).lessonAudioAsset(contentId, word.audioAssetId, attemptId,
+            new AuthRepository.Result<File>() {
+                @Override public void success(File file) {
+                    if (request != pronunciationRequest || isFinishing()) return;
+                    try {
+                        MediaPlayer player = new MediaPlayer();
+                        pronunciationPlayer = player;
+                        player.setDataSource(file.getAbsolutePath());
+                        player.setOnPreparedListener(ready -> {
+                            if (request == pronunciationRequest && !isFinishing()) {
+                                ipa.setEnabled(true);
+                                ready.start();
+                            }
+                        });
+                        player.setOnCompletionListener(done -> releasePronunciation());
+                        player.setOnErrorListener((failed, what, extra) -> {
+                            releasePronunciation();
+                            android.widget.Toast.makeText(VocabularyActivity.this,
+                                "Không phát được âm thanh của từ.", android.widget.Toast.LENGTH_SHORT).show();
+                            return true;
+                        });
+                        player.prepareAsync();
+                    } catch (Exception error) {
+                        releasePronunciation();
+                        android.widget.Toast.makeText(VocabularyActivity.this,
+                            "Không phát được âm thanh của từ.", android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                }
+
+                @Override public void failure(String code, String message) {
+                    if (request != pronunciationRequest || isFinishing()) return;
+                    ipa.setEnabled(true);
+                    android.widget.Toast.makeText(VocabularyActivity.this,
+                        message == null ? "Không tải được âm thanh của từ." : message,
+                        android.widget.Toast.LENGTH_SHORT).show();
+                }
+            });
+    }
+
+    private void releasePronunciation() {
+        pronunciationRequest++;
+        if (pronunciationPlayer != null) {
+            pronunciationPlayer.release();
+            pronunciationPlayer = null;
+        }
+        ipa.setEnabled(words.get(index).audioAssetId != null);
+    }
+
+    @Override protected void onDestroy() {
+        releasePronunciation();
+        super.onDestroy();
     }
 
     private void renderProgressSegments() {

@@ -64,13 +64,23 @@ public class WritingActivity extends LearningBaseActivity {
             submit.setEnabled(false);
         } else loadAttemptSnapshot();
         submit.setOnClickListener(v -> {
-            if (submitting) { submitToServer(); return; }
+            if (submitting) {
+                submit.setEnabled(false);
+                submitToServer();
+                return;
+            }
             for (PromptInput prompt : prompts) if (prompt.field.getText().toString().trim().isEmpty()) {
                 warning.setText("Vui lòng viết câu trả lời cho tất cả tình huống."); return;
             }
-            submitting = true; submit.setEnabled(false);
-            for (PromptInput prompt : prompts) prompt.field.setEnabled(false);
-            saveDraftsThenSubmit(0);
+            submitting = true;
+            submit.setEnabled(false);
+            for (PromptInput prompt : prompts) {
+                prompt.field.setEnabled(false);
+                if (prompt.pendingSave != null) handler.removeCallbacks(prompt.pendingSave);
+                prompt.pendingSave = null;
+                prompt.queuedValue = null;
+            }
+            submitToServer();
         });
     }
 
@@ -106,11 +116,9 @@ public class WritingActivity extends LearningBaseActivity {
                 @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
                     if (restoringSnapshot) return;
-                    if (input.pendingSave != null) handler.removeCallbacks(input.pendingSave);
                     String value = s.toString();
                     new LearningDraftStore(WritingActivity.this).save(attemptId, "writing", input.id, value);
-                    input.pendingSave = () -> saveDraft(input, value);
-                    handler.postDelayed(input.pendingSave, 700L);
+                    scheduleDraftSave(input, value);
                 }
                 @Override public void afterTextChanged(Editable s) { }
             });
@@ -122,6 +130,7 @@ public class WritingActivity extends LearningBaseActivity {
         AuthRepository.get(this).learningAttempt(contentId, attemptId,
             new AuthRepository.Result<JsonObject>() {
                 @Override public void success(JsonObject response) {
+                    if (submitting || isFinishing()) return;
                     restoringSnapshot = true;
                     JsonElement values = response.get("writing_drafts");
                     if (values != null && values.isJsonArray()) {
@@ -136,8 +145,9 @@ public class WritingActivity extends LearningBaseActivity {
                     syncLocalDrafts();
                 }
                 @Override public void failure(String code, String message) {
+                    if (submitting || isFinishing()) return;
                     syncLocalDrafts();
-                    if (!isFinishing()) warning.setText("Đang khôi phục bản nháp trên thiết bị.");
+                    warning.setText("Đang khôi phục bản nháp trên thiết bị.");
                 }
             });
     }
@@ -155,7 +165,10 @@ public class WritingActivity extends LearningBaseActivity {
 
     private void scheduleDraftSave(PromptInput input, String value) {
         if (input.pendingSave != null) handler.removeCallbacks(input.pendingSave);
-        input.pendingSave = () -> saveDraft(input, value);
+        input.pendingSave = () -> {
+            input.pendingSave = null;
+            saveDraft(input, value);
+        };
         handler.postDelayed(input.pendingSave, 700L);
     }
 
@@ -168,7 +181,7 @@ public class WritingActivity extends LearningBaseActivity {
     }
 
     private void saveDraft(PromptInput prompt, String value) {
-        if (contentId == null || attemptId == null || isFinishing()) return;
+        if (submitting || contentId == null || attemptId == null || isFinishing()) return;
         if (prompt.saveInFlight) { prompt.queuedValue = value; return; }
         prompt.saveInFlight = true;
         AuthRepository.get(this).saveWritingDraft(contentId, attemptId, prompt.id, value,
@@ -185,7 +198,7 @@ public class WritingActivity extends LearningBaseActivity {
 
     private void finishDraftSave(PromptInput prompt, String sentValue, boolean success) {
         prompt.saveInFlight = false;
-        if (isFinishing()) return;
+        if (submitting || isFinishing()) return;
         String latest = new LearningDraftStore(this).read(attemptId, "writing", prompt.id);
         String queued = prompt.queuedValue;
         prompt.queuedValue = null;
@@ -193,26 +206,6 @@ public class WritingActivity extends LearningBaseActivity {
         else if (!success) warning.setText("Đang giữ bản nháp trên thiết bị để đồng bộ lại.");
         else if (latest == null) warning.setText("Đã đồng bộ bản nháp.");
         else if (!latest.equals(sentValue)) saveDraft(prompt, latest);
-    }
-
-    private void saveDraftsThenSubmit(int index) {
-        if (index >= prompts.size()) { submitToServer(); return; }
-        PromptInput prompt = prompts.get(index);
-        if (prompt.pendingSave != null) { handler.removeCallbacks(prompt.pendingSave); prompt.pendingSave = null; }
-        String value = prompt.field.getText().toString().trim();
-        AuthRepository.get(this).saveWritingDraft(contentId, attemptId, prompt.id, value,
-            new AuthRepository.Result<JsonObject>() {
-                @Override public void success(JsonObject response) { saveDraftsThenSubmit(index + 1); }
-                @Override public void failure(String code, String message) {
-                    submit.setEnabled(true);
-                    if ("VALIDATION_ERROR".equals(code)) {
-                        submitting = false;
-                        for (PromptInput input : prompts) input.field.setEnabled(true);
-                        submit.setText("Nộp lại bài viết");
-                    } else submit.setText("Gửi lại cùng nội dung");
-                    warning.setText(message);
-                }
-            });
     }
 
     private void submitToServer() {
@@ -241,6 +234,7 @@ public class WritingActivity extends LearningBaseActivity {
                         submissionAnswers = null;
                         submitting = false;
                         for (PromptInput input : prompts) input.field.setEnabled(true);
+                        syncLocalDrafts();
                         submit.setText("Nộp lại bài viết");
                     } else {
                         submitting = true;
@@ -256,8 +250,8 @@ public class WritingActivity extends LearningBaseActivity {
         intent.putExtra(LessonDetailActivity.EXTRA_CONTENT_ID, contentId);
         intent.putExtra(LessonDetailActivity.EXTRA_ATTEMPT_ID, attemptId);
         intent.putExtra(LessonDetailActivity.EXTRA_LESSON_JSON, lesson.toString());
-        String topic = getIntent().getStringExtra(LearningProgress.EXTRA_TOPIC_ID);
-        if (topic != null) intent.putExtra(LearningProgress.EXTRA_TOPIC_ID, topic);
+        String topic = getIntent().getStringExtra(LessonDetailActivity.EXTRA_TOPIC_ID);
+        if (topic != null) intent.putExtra(LessonDetailActivity.EXTRA_TOPIC_ID, topic);
         return intent;
     }
 

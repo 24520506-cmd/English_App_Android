@@ -11,6 +11,7 @@ import java.io.File;
 
 public class LessonDetailActivity extends UserSessionActivity {
     public static final String EXTRA_CONTENT_ID = "lesson_content_id";
+    public static final String EXTRA_TOPIC_ID = "learning_topic_id";
     public static final String EXTRA_ATTEMPT_ID = "lesson_attempt_id";
     public static final String EXTRA_HAS_AUDIO = "lesson_has_audio";
     public static final String EXTRA_LESSON_JSON = "lesson_json";
@@ -25,7 +26,7 @@ public class LessonDetailActivity extends UserSessionActivity {
         super.onCreate(state);
         setContentView(R.layout.activity_lesson_detail);
         contentId = getIntent().getStringExtra(EXTRA_CONTENT_ID);
-        topicId = getIntent().getStringExtra(LearningProgress.EXTRA_TOPIC_ID);
+        topicId = getIntent().getStringExtra(EXTRA_TOPIC_ID);
         audioStatus = findViewById(R.id.lessonAudioStatus);
         View play = findViewById(R.id.btnPlayAudio);
         play.setVisibility(View.GONE);
@@ -157,7 +158,7 @@ public class LessonDetailActivity extends UserSessionActivity {
                     intent.putExtra(EXTRA_CONTENT_ID, attemptContentId);
                     intent.putExtra(EXTRA_ATTEMPT_ID, attemptId);
                     intent.putExtra(EXTRA_LESSON_JSON, snapshot.toString());
-                    if (topicId != null) intent.putExtra(LearningProgress.EXTRA_TOPIC_ID, topicId);
+                    if (topicId != null) intent.putExtra(EXTRA_TOPIC_ID, topicId);
                     startActivity(intent);
                 }
                 @Override public void failure(String code, String message) {

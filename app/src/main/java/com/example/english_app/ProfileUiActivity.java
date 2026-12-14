@@ -127,6 +127,7 @@ public class ProfileUiActivity extends UserSessionActivity {
         bind(R.id.pfSaveName, this::saveProfileDisplayName);
         bind(R.id.pfSavePreferences, this::savePreferences);
         bind(R.id.pfSaveNotify, this::saveReminderSettings);
+        bind(R.id.pfDemoNotify, this::demoReminderNotification);
         bind(R.id.pfChangePwd, () -> {
             EditText oldPassword = findViewById(R.id.pfOldPwd);
             EditText newPassword = findViewById(R.id.pfNewPwd);
@@ -180,6 +181,15 @@ public class ProfileUiActivity extends UserSessionActivity {
         enabled.setChecked(isEnabled);
         if (isEnabled) scheduleCurrentReminders(status, "Đã bật nhắc ôn lúc 9:00 vào ngày đến hạn.");
         else if (status != null) status.setText("Nhắc ôn đang tắt.");
+    }
+
+    private void demoReminderNotification() {
+        if (!hasReminderNotificationPermission()) {
+            setReminderStatus("Hãy cấp quyền thông báo trước khi chạy demo.");
+            return;
+        }
+        ReviewReminderScheduler.scheduleDemo(this);
+        setReminderStatus("Thông báo demo sẽ xuất hiện sau 15 giây.");
     }
 
     private void saveReminderSettings() {

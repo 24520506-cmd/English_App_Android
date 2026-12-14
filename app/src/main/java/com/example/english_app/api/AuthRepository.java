@@ -452,13 +452,6 @@ public final class AuthRepository {
         authenticated(token -> learningApi.retryWritingFeedback(token, attemptId, jobId), result);
     }
 
-    public void submitWritingCorrection(String attemptId, String promptId, String text,
-                                        Result<JsonObject> result) {
-        JsonObject body = new JsonObject(); body.addProperty("prompt_id", promptId);
-        body.addProperty("text", text);
-        authenticated(token -> learningApi.submitWritingCorrection(token, attemptId, body), result);
-    }
-
     public void progressSummary(Result<JsonObject> result) {
         authenticated(token -> progressApi.summary(token), result);
     }

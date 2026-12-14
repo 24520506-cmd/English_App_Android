@@ -62,7 +62,4 @@ public interface LearningApi {
     Call<JsonObject> retryWritingFeedback(@Header("Authorization") String bearer,
             @Path("attempt_id") String attemptId, @Path("job_id") String jobId);
 
-    @POST("me/learning/attempts/{attempt_id}/writing-feedback/corrections")
-    Call<JsonObject> submitWritingCorrection(@Header("Authorization") String bearer,
-            @Path("attempt_id") String attemptId, @Body JsonObject body);
 }

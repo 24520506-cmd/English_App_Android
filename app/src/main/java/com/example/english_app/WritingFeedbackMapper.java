@@ -71,6 +71,7 @@ public final class WritingFeedbackMapper {
             }
             String state = matchedJob == null ? "missing_feedback" : string(matchedJob, "status");
             if (matchedFeedback == null && "ready".equals(state)) state = "missing_feedback";
+            if ("ready".equals(state) && !hasCompleteFeedback(matchedFeedback)) state = "missing_feedback";
             String jobId = matchedJob == null ? "" : string(matchedJob, "job_id");
             String jobKind = matchedJob == null ? "" : string(matchedJob, "job_kind");
             result.add(new Entry(promptId, version, string(writing, "text"), state, jobId,
@@ -78,6 +79,15 @@ public final class WritingFeedbackMapper {
                 matchedFeedback, "failed".equals(state) && !jobId.isEmpty()));
         }
         return result;
+    }
+
+    private static boolean hasCompleteFeedback(JsonObject feedback) {
+        if (feedback == null) return false;
+        for (String key : new String[]{"grammar_feedback", "usage_feedback", "naturalness_feedback",
+                "suggested_sentence"}) {
+            if (string(feedback, key).trim().isEmpty()) return false;
+        }
+        return true;
     }
 
     private static JsonObject findApplicableJob(JsonArray jobs, String promptId, int version) {

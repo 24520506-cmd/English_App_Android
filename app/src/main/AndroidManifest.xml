@@ -84,7 +84,6 @@
             </intent-filter>
         </receiver>
         <activity android:name=".WritingFeedbackActivity" android:exported="false" />
-        <activity android:name=".WritingRevisionActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     </application>
 
 </manifest>

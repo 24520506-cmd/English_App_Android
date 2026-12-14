@@ -126,6 +126,9 @@ public class WritingFeedbackActivity extends LearningBaseActivity {
         if (insertAt < 0) insertAt = column.getChildCount();
 
         for (WritingFeedbackMapper.Entry entry : entries) {
+            // Show only the latest submitted version for each prompt. As soon as a
+            // correction exists, its text/status replace the original in this card.
+            if (entry.version == 1 && hasVersion(versions, entry.promptId, 2)) continue;
             LinearLayout answerCard = promptCards.get(entry.promptId);
             if (answerCard == null) {
                 answerCard = card();
@@ -136,12 +139,32 @@ public class WritingFeedbackActivity extends LearningBaseActivity {
             }
             if (entry.version > 1) {
                 int number = promptNumber(promptCards, entry.promptId);
-                TextView resultLink = text("Xem bản sửa câu " + number + "  →", 14, 0xff77e5c2, true);
+                answerCard.addView(text("Câu trả lời hiện tại: " + entry.text,
+                    14, 0xfff7f8ff, false));
+                String correctionStatus = stateLabel(entry.status, entry.retryAfterAt);
+                if ("ready".equals(entry.status)) correctionStatus = "Đã có nhận xét cho bản sửa";
+                else if (isPending(entry.status)) correctionStatus = "Đã gửi bản sửa · " + correctionStatus;
+                answerCard.addView(text(correctionStatus,
+                    13, "ready".equals(entry.status) ? 0xff77e5c2 : 0xffc4cde8, false));
+                if (hasCompleteFeedback(entry.feedback)) {
+                    appendFeedback(answerCard, entry.feedback);
+                    if ("ready".equals(entry.status)) readyOriginals++;
+                } else if ("missing_feedback".equals(entry.status)) {
+                    answerCard.addView(text("Dữ liệu nhận xét bản sửa trả về chưa đầy đủ.",
+                        13, 0xffc4cde8, false));
+                }
+                if (entry.canRetry && shownRetryJobs.add(entry.jobId)) {
+                    boolean retrying = retriesInFlight.contains(entry.jobId);
+                    TextView retryButton = text(retrying ? "Đang gửi yêu cầu thử lại…" : "Thử tạo nhận xét lại",
+                        14, 0xff77e5c2, true);
+                    retryButton.setEnabled(!retrying);
+                    retryButton.setOnClickListener(v -> retry(entry.jobId, retryButton));
+                    answerCard.addView(retryButton);
+                }
+                TextView resultLink = text("Xem câu gốc và bản sửa " + number + "  →", 14, 0xff77e5c2, true);
                 resultLink.setOnClickListener(v -> startActivity(revisionResult(
                     this, attemptId, entry.promptId, null, entry.text)));
                 answerCard.addView(resultLink);
-                answerCard.addView(text(stateLabel(entry.status, entry.retryAfterAt),
-                    13, 0xffc4cde8, false));
                 revisionPending |= isPending(entry.status);
                 hasDeferredQuota |= "deferred_quota".equals(entry.status);
                 continue;
@@ -149,10 +172,13 @@ public class WritingFeedbackActivity extends LearningBaseActivity {
             answerCard.addView(text("Câu gốc: " + entry.text, 14, 0xfff7f8ff, false));
             answerCard.addView(text(stateLabel(entry.status, entry.retryAfterAt), 13,
                 "ready".equals(entry.status) ? 0xff77e5c2 : 0xffc4cde8, false));
-            if (entry.feedback != null) {
+            if (hasCompleteFeedback(entry.feedback)) {
                 appendFeedback(answerCard, entry.feedback);
+            } else if ("missing_feedback".equals(entry.status)) {
+                answerCard.addView(text("Dữ liệu nhận xét trả về chưa đầy đủ.",
+                    13, 0xffc4cde8, false));
             }
-            if ("ready".equals(entry.status) && entry.feedback != null) readyOriginals++;
+            if ("ready".equals(entry.status) && hasCompleteFeedback(entry.feedback)) readyOriginals++;
             originalPending |= isPending(entry.status);
             hasDeferredQuota |= "deferred_quota".equals(entry.status);
             if (entry.canRetry && shownRetryJobs.add(entry.jobId)) {
@@ -164,15 +190,6 @@ public class WritingFeedbackActivity extends LearningBaseActivity {
                 answerCard.addView(button);
             }
 
-            if ("ready".equals(entry.status) && entry.feedback != null
-                    && !hasVersion(versions, entry.promptId, 2)) {
-                String promptId = entry.promptId;
-                String original = entry.text;
-                int number = promptNumber(promptCards, entry.promptId);
-                TextView reviseAnswer = text("Sửa câu " + number + "  →", 14, 0xff77e5c2, true);
-                reviseAnswer.setOnClickListener(v -> openRevision(promptId, original));
-                answerCard.addView(reviseAnswer);
-            }
         }
 
         if (entries.isEmpty() && !submittedAnswers.isEmpty()) {
@@ -192,6 +209,14 @@ public class WritingFeedbackActivity extends LearningBaseActivity {
             handler.postDelayed(poll, nextPollDelay(entries, hasDeferredQuota));
         }
         scroll.post(() -> scroll.scrollTo(0, previousScroll));
+    }
+
+    private boolean hasCompleteFeedback(JsonObject feedback) {
+        return feedback != null
+            && !value(feedback, "grammar_feedback", "").trim().isEmpty()
+            && !value(feedback, "usage_feedback", "").trim().isEmpty()
+            && !value(feedback, "naturalness_feedback", "").trim().isEmpty()
+            && !value(feedback, "suggested_sentence", "").trim().isEmpty();
     }
 
     private int promptNumber(Map<String, LinearLayout> cards, String promptId) {
@@ -243,7 +268,10 @@ public class WritingFeedbackActivity extends LearningBaseActivity {
 
         LinearLayout result = showRevisionCard(original, revision.text);
         subtitle.setText(stateLabel(revision.status, revision.retryAfterAt));
-        if (revision.feedback != null) appendFeedback(result, revision.feedback);
+        if (hasCompleteFeedback(revision.feedback)) appendFeedback(result, revision.feedback);
+        else if ("missing_feedback".equals(revision.status)) {
+            result.addView(text("Nhận xét bản sửa chưa đầy đủ.", 13, 0xffc4cde8, false));
+        }
         if (revision.canRetry) {
             String jobId = revision.jobId;
             TextView button = text("Thử tạo nhận xét lại", 14, 0xff77e5c2, true);
@@ -367,14 +395,6 @@ public class WritingFeedbackActivity extends LearningBaseActivity {
                     retryButton.setText(message == null ? "Không thử lại được. Chạm để thử lại." : message);
                 }
             });
-    }
-
-    private void openRevision(String promptId, String original) {
-        Intent intent = new Intent(this, WritingRevisionActivity.class);
-        intent.putExtra(LessonDetailActivity.EXTRA_ATTEMPT_ID, attemptId);
-        intent.putExtra("writing_prompt_id", promptId);
-        intent.putExtra("writing_original", original);
-        startActivity(intent);
     }
 
     private void hideSampleCards() {

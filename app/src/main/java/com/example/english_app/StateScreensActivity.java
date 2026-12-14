@@ -209,9 +209,6 @@ public class StateScreensActivity extends ComponentActivity {
             case "review_schedule":
                 openReview(0);
                 break;
-            case "revise":
-                openActivity(WritingRevisionActivity.class);
-                break;
             case "feedback_status":
             case "feedback_new":
                 openActivity(WritingFeedbackActivity.class);

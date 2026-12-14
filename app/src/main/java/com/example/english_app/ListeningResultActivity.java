@@ -20,7 +20,6 @@ public class ListeningResultActivity extends LearningBaseActivity {
         super.onCreate(state);
         renderServerResult();
         findViewById(R.id.next).setOnClickListener(v -> startFlow(WritingActivity.class));
-        findViewById(R.id.repeat).setOnClickListener(v -> startFlow(ListeningActivity.class));
         findViewById(R.id.transcriptToggle).setOnClickListener(v -> toggleTranscript());
     }
 

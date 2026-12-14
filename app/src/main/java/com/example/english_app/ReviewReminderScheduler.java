@@ -83,6 +83,17 @@ public final class ReviewReminderScheduler {
         app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_ITEMS).apply();
     }
 
+    public static void scheduleDemo(Context context) {
+        Intent intent = new Intent(context, ReviewReminderReceiver.class);
+        intent.setAction(context.getPackageName() + ".REVIEW_REMINDER.DEMO");
+        intent.putExtra("demo", true);
+        PendingIntent pending = PendingIntent.getBroadcast(context, 7499, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarms != null) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,
+            System.currentTimeMillis() + 15_000L, pending);
+    }
+
     static void restoreAfterBoot(Context context) {
         Context app = context.getApplicationContext();
         if (!isEnabled(app)) return;

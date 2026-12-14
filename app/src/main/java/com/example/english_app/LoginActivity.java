@@ -26,7 +26,7 @@ public class LoginActivity extends Activity {
     private LoginHeroView hero;
     private EditText username, password;
     private TextView error;
-    private boolean motion;
+    private boolean motion, registrationRequested;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -122,7 +122,10 @@ public class LoginActivity extends Activity {
                     }
                 });
         });
-        createAccount.setOnClickListener(v->startActivity(new Intent(this,RegisterActivity.class)));
+        createAccount.setOnClickListener(v -> {
+            registrationRequested = true;
+            startActivity(new Intent(this, RegisterActivity.class));
+        });
         forgotPassword.setOnClickListener(v->startActivity(new Intent(this,ForgotPasswordActivity.class)));
         View.OnFocusChangeListener focus=(v,has)->{
             if(motion) v.animate().scaleX(has?1.008f:1f).scaleY(has?1.008f:1f)
@@ -132,7 +135,9 @@ public class LoginActivity extends Activity {
         password.setOnFocusChangeListener(focus);
         AuthRepository.get(this).restore(new AuthRepository.Result<AuthApi.Tokens>() {
             @Override public void success(AuthApi.Tokens value) {
-                if (!isFinishing()) openAfterAuthentication(value);
+                // Do not let a restore started by LoginActivity hijack the explicit
+                // registration flow while RegisterActivity is on top.
+                if (!isFinishing() && !registrationRequested) openAfterAuthentication(value);
             }
             @Override public void failure(String code, String message) {
                 if (isFinishing()) return;
